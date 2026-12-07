@@ -49,8 +49,8 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--m)}
   <details>
     <summary>My visuals</summary>
     <div class="row" style="margin-top:6px"><select id="vt"></select></div>
-    <div class="row"><input type="file" id="vf" accept="image/*" style="flex:1;min-width:0"><button id="vc" class="s">Clear</button></div>
-    <p class="m">Pick a body type, then add a 2:1 (equirectangular) image. It wraps onto every body of that type; without one, a procedural texture is used.</p>
+    <div class="row"><input type="file" id="vf" accept="image/*" multiple style="flex:1;min-width:0"><button id="vc" class="s">Clear</button></div>
+    <p class="m">Pick a body type, then add one or many 2:1 (equirectangular) images at once. Several images for one type are shared out across its bodies. A file whose name contains a type (e.g. ocean-1.jpg, lava.png, gas_3.png) goes to that type automatically; other files go to the type selected here. Without any image, a procedural texture is used.</p>
   </details>
   <p class="m">Sizes and orbits are compressed for viewing. Masses, radii and temperatures are generated from the parameters; values marked “est.” are estimates.</p>
 </div></div>
@@ -254,7 +254,7 @@ let universe=[],mode='map',cur=null,sel=null,pick=[],movers=[],tick=0;
 const cs={yaw:.6,pitch:.5,dist:90,goal:90,far:90},tgt=new THREE.Vector3(),ZERO=new THREE.Vector3(),lv=new THREE.Vector3();let fcs=null,fcsT=0;
 function resize(){const w=innerWidth,h=innerHeight;rd.setSize(w,h,false);cam.aspect=w/h;fitView()}addEventListener('resize',resize);resize();
 function clearWorld(){while(world.children.length){const o=world.children.pop();o.traverse&&o.traverse(x=>{x.geometry&&x.geometry.dispose&&x.geometry.dispose()})}pick=[];movers=[];fx=[];beltPts=null;clearLabels()}
-function applyUserTex(mesh,type){const t=userTex[type];if(!mesh.material)return;
+function applyUserTex(mesh,type){const L=userTex[type],ob=mesh.userData&&mesh.userData.obj,t=L&&L.length?L[((ob&&ob.seed!=null?ob.seed:hs(ob?ob.name:type))>>>0)%L.length]:null;if(!mesh.material)return;
  if(type==='star'){mesh.material.map=t||null}else mesh.material.map=t||mesh.userData.proc;mesh.material.needsUpdate=true}
 function buildMap(){mode='map';clearWorld();cur=null;sel=null;$('back').hidden=true;$('enter').hidden=true;
  const maxLy=Math.max(...universe.map(s=>s.ly));
@@ -351,9 +351,30 @@ $('log').onclick=e=>{const d=e.target.closest('[data-i]');if(!d)return;const ev=
 $('enter').onclick=()=>{if(sel){buildSystem(sel);if(innerWidth<700)setMin(true)}};
 $('back').onclick=buildMap;
 $('vt').innerHTML=TYPES.map(t=>'<option>'+t+'</option>').join('');
-$('vf').onchange=e=>{const file=e.target.files[0];if(!file)return;const rd2=new FileReader();
- rd2.onload=()=>{const im=new Image();im.onload=()=>{const t=new THREE.Texture(im);t.needsUpdate=true;const ty=$('vt').value;userTex[ty]=t;world.children.forEach(o=>{if(o.userData&&o.userData.type===ty)applyUserTex(o,ty)})};im.src=rd2.result};rd2.readAsDataURL(file)};
-$('vc').onclick=()=>{const ty=$('vt').value;delete userTex[ty];world.children.forEach(o=>{if(o.userData&&o.userData.type===ty)applyUserTex(o,ty)})};
+/* texture loader with safety limits: caps on count and size, downscaling, one-at-a-time decoding, duplicate skipping */
+const LIM={batch:30,perType:16,total:60,bytes:12e6};
+const texKeys=new Set(),texTotal=()=>Object.values(userTex).reduce((n,l)=>n+l.length,0),pause=ms=>new Promise(r=>setTimeout(r,ms));
+function loadTex(f,maxW){return new Promise(res=>{const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{try{let w=Math.min(maxW,Math.max(64,1<<Math.floor(Math.log2(im.naturalWidth||64)))),h=Math.max(32,w>>1);const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);const t=new THREE.Texture(cv);t.needsUpdate=true;res(t)}catch(err){res(null)}URL.revokeObjectURL(url);im.src=''};
+ im.onerror=()=>{URL.revokeObjectURL(url);res(null)};im.src=url;setTimeout(()=>{if(!im.complete){URL.revokeObjectURL(url);res(null)}},15000)})}
+let loading=false;
+$('vf').onchange=async e=>{let files=[...e.target.files];e.target.value='';if(!files.length)return;
+ if(loading){toast('Still loading the previous images. Please wait.');return}
+ loading=true;const skipped=[],types=[...$('vt').options].map(o=>o.value),sel0=$('vt').value,hit=new Set();let n=0;
+ try{files=files.filter(f=>{if(!/^image\//.test(f.type)){skipped.push(f.name+' (not an image)');return false}if(f.size>LIM.bytes){skipped.push(f.name+' (over 12 MB)');return false}return true}).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ if(files.length>LIM.batch){skipped.push((files.length-LIM.batch)+' file(s) beyond the '+LIM.batch+'-per-batch limit');files=files.slice(0,LIM.batch)}
+ const maxW=files.length+texTotal()>10?1024:2048;
+ for(let i=0;i<files.length;i++){const f=files[i],nm=f.name.toLowerCase(),ty=types.filter(t=>nm.includes(t.toLowerCase())).sort((a,b)=>b.length-a.length)[0]||sel0,key=ty+'|'+f.name+'|'+f.size+'|'+f.lastModified;
+  if(texKeys.has(key)){skipped.push(f.name+' (already loaded)');continue}
+  if((userTex[ty]||[]).length>=LIM.perType){skipped.push(f.name+' ('+ty+' already has '+LIM.perType+')');continue}
+  if(texTotal()>=LIM.total){skipped.push(f.name+' (total limit of '+LIM.total+' reached)');continue}
+  if(files.length>3)toast('Loading image '+(i+1)+' of '+files.length+'…');
+  const t=await loadTex(f,maxW);if(!t){skipped.push(f.name+' (could not be read)');continue}
+  texKeys.add(key);(userTex[ty]=userTex[ty]||[]).push(t);hit.add(ty);n++;await pause(25)}
+ world.children.forEach(o=>{if(o.userData&&o.userData.type&&hit.has(o.userData.type))applyUserTex(o,o.userData.type)})}
+ finally{loading=false}
+ toast((n?n+' image'+(n===1?'':'s')+' loaded for '+[...hit].join(', '):'No images loaded')+(skipped.length?' · skipped '+skipped.length+': '+skipped.slice(0,3).join('; ')+(skipped.length>3?'…':''):''))};
+$('vc').onclick=()=>{const ty=$('vt').value;(userTex[ty]||[]).forEach(t=>t.dispose());delete userTex[ty];[...texKeys].forEach(k=>{if(k.startsWith(ty+'|'))texKeys.delete(k)});world.children.forEach(o=>{if(o.userData&&o.userData.type===ty)applyUserTex(o,ty)})};
 /* ---------- comet orbits ---------- */
 const lv2=new THREE.Vector3(),NEGY=new THREE.Vector3(0,-1,0);
 function kep(M,e){let E=M%6.283185307;if(E<0)E+=6.283185307;let x=e<.8?E:Math.PI;for(let i=0;i<40;i++){x-=(x-e*Math.sin(x)-E)/(1-e*Math.cos(x))}return x}
@@ -396,11 +417,13 @@ function setMin(v){$('ui').classList.toggle('min',v);$('mn').textContent=v?'+':'
 function fitView(){const w=innerWidth,h=innerHeight,off=(w>=700&&!$('ui').classList.contains('min'))?150:0,yo=($('card').style.display==='block'&&w<700)?Math.round(h*.2):0;if(off||yo)cam.setViewOffset(w,h,-off,yo,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
 $('mn').onclick=()=>setMin(!$('ui').classList.contains('min'));
 $('nx').onclick=()=>{seek=true;playing=true;$('pp').textContent='⏸'};
-async function exportLog(kind){const dl=window.claude&&claude.use?await claude.use('downloads'):null;if(!dl){toast('Export is not available in this view');return}
+async function exportLog(kind){const dl=window.claude&&claude.use?await claude.use('downloads'):null;
  if(!events.length){toast('No events logged yet');return}
  const rows=events.slice().reverse(),q=v=>'"'+String(v).replace(/"/g,'""')+'"';
  const data=kind==='csv'?'sim_years,sim_time,event\n'+rows.map(e=>[e.t.toFixed(0),q(fmtT(e.t)),q(e.text)].join(',')).join('\n'):rows.map(e=>fmtT(e.t)+'  '+e.text).join('\n');
- try{await dl.save({filename:'universe-log-'+String($('seed').value).replace(/[^\w-]/g,'')+'.'+kind,data})}catch(err){toast(err&&err.code==='declined'?'Export cancelled':'Export failed')}}
+ const filename='universe-log-'+String($('seed').value).replace(/[^\w-]/g,'')+'.'+kind;
+ if(!dl){try{const url=URL.createObjectURL(new Blob([data],{type:kind==='csv'?'text/csv':'text/plain'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}catch(err){toast('Export failed')}return}
+ try{await dl.save({filename,data})}catch(err){toast(err&&err.code==='declined'?'Export cancelled':'Export failed')}}
 $('ex').onclick=()=>exportLog('csv');$('ex2').onclick=()=>exportLog('txt');
 const cl=[];
 $('crbox').innerHTML=`<div class="m">1 · Star</div><input type="text" id="sn" value="My Star" style="width:100%;box-sizing:border-box"><div id="ss"></div>

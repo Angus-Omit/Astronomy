@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Universe Generator</title>
+<style>
+:root{--p:rgba(255,255,255,.9);--t:#14181f;--m:#5b6577;--a:#2b6be0;--b:#c9d1e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--p:rgba(14,19,32,.88);--t:#e8ecf5;--m:#9aa6bf;--a:#6aa7ff;--b:#2a3550}}
+:root[data-theme="dark"]{--p:rgba(14,19,32,.88);--t:#e8ecf5;--m:#9aa6bf;--a:#6aa7ff;--b:#2a3550}
+html,body{height:100%;margin:0;background:#000;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--t);overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#ui{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;width:290px;max-width:calc(100% - 20px);max-height:calc(100% - 24px);overflow:auto;background:var(--p);border:1px solid var(--b);border-radius:12px;padding:12px;backdrop-filter:blur(6px)}
+h1{font-size:16px;margin:0}#hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}#hd h1{flex:1}#clk2{font-size:12px;color:var(--m);white-space:nowrap}#ui.min{width:auto;padding:8px 10px}#ui.min #bd{display:none}#ui.min #hd{margin:0}#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}#labels span{position:absolute;left:0;top:0;font-size:11px;color:#fff;text-shadow:0 0 3px #000,0 0 6px #000;white-space:nowrap}#slist{max-height:190px;overflow:auto;margin-top:6px}#slist div{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-top:1px solid var(--b);cursor:pointer;font-size:12px}#slist div span:last-child{color:var(--m);white-space:nowrap}#zoom{position:fixed;right:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px}#zoom button{background:var(--p);color:var(--t);border:1px solid var(--b);width:44px;height:44px;font-size:20px;padding:0;backdrop-filter:blur(6px)}#card{display:none;position:fixed;left:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(340px,calc(100% - 20px));max-height:44vh;overflow:auto;background:var(--p);border:1px solid var(--b);border-radius:12px;padding:12px;backdrop-filter:blur(6px);font-size:13px}#card b{font-size:15px;display:block;margin-bottom:2px;padding-right:34px}#card table{border-collapse:collapse;width:100%}#card td{padding:1px 0;vertical-align:top}#card td:first-child{color:var(--m);padding-right:8px}#cx{position:absolute;top:6px;right:6px;padding:2px 9px}
+.row{display:flex;gap:6px;margin-bottom:8px}
+input,select,button{font:inherit;color:var(--t);background:transparent;border:1px solid var(--b);border-radius:8px;padding:6px 8px}
+input[type=text]{flex:1;min-width:0}
+button{cursor:pointer;background:var(--a);color:#fff;border-color:var(--a)}
+button.s{background:transparent;color:var(--t);border-color:var(--b)}
+button[hidden]{display:none}
+#info{margin:8px 0;font-size:13px;max-height:40vh;overflow:auto}
+#info b{display:block;font-size:15px;margin-bottom:2px}
+#info table{border-collapse:collapse;width:100%}
+#info td{padding:1px 0;vertical-align:top}#info td:first-child{color:var(--m);padding-right:8px}
+.m{color:var(--m);font-size:12px;margin:6px 0 0}
+#time{display:flex;gap:6px;align-items:center;margin:8px 0 2px}#time select{flex:1;min-width:0}#clock{font-size:12px;color:var(--m);margin-bottom:6px}#log{font-size:12px;max-height:130px;overflow:auto;margin-top:6px}#log div{padding:3px 0;border-top:1px solid var(--b)}#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translateX(-50%);max-width:min(90%,520px);background:var(--p);border:1px solid var(--b);border-radius:10px;padding:8px 12px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+details{margin-top:8px}summary{cursor:pointer;color:var(--m)}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="labels"></div>
+<div id="zoom"><button id="zi" aria-label="Zoom in">+</button><button id="zo" aria-label="Zoom out">−</button><button id="zw" aria-label="Show whole view">⤢</button></div>
+<div id="ui">
+  <div id="hd"><h1>Universe Generator</h1><span id="clk2"></span><button id="pp" class="s" aria-label="Play or pause">⏸</button><button id="mn" class="s" aria-label="Minimize or expand panel">–</button></div><div id="bd">
+  <div class="row"><select id="tpl" aria-label="Universe template" style="flex:1"><option value="random">Random universe (seed)</option><option value="solar">Our Solar System</option><option value="real">Real exoplanets, nearest first</option></select></div>
+  <div class="row"><input type="text" id="seed" value="2026" aria-label="Seed"><button id="gen">Generate</button></div>
+  <button id="back" class="s" hidden>← Back to universe map</button>
+  <button id="whole" class="s" hidden>⤢ Whole system view</button>
+  <button id="enter" hidden>Enter system</button>
+  <div id="time"><select id="sp" aria-label="Time speed"><option value="auto" selected>Auto: inner orbit laps in about 12 s</option><option value="3.1688e-8">1 second per second (real time)</option><option value="1.9013e-6">1 minute per second</option><option value="1.1408e-4">1 hour per second</option><option value="0.0027379">1 day per second</option><option value="0.019165">1 week per second</option><option value="0.083333">1 month per second</option><option value="1">1 year per second</option><option value="10">10 years per second</option><option value="100">100 years per second</option><option value="1000">1,000 years per second</option><option value="1000000">1 million years per second</option><option value="100000000">100 million years per second</option></select></div>
+  <div class="row"><button id="nx" class="s">⏭ Jump to next event</button><label style="display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap"><input type="checkbox" id="lb" checked>Labels</label></div>
+  <div id="clock">Sim time: 0 yr</div>
+  <div id="info">Click a star to inspect it, then enter its system. Drag to rotate, scroll to zoom.</div>
+  <div id="log" aria-live="polite" title="Click an event to jump to that system"></div>
+  <div class="row" style="margin-top:6px"><button id="ex" class="s">Export log (CSV)</button><button id="ex2" class="s">Export log (TXT)</button></div>
+  <details id="sd" open><summary>Systems by distance from Earth</summary><div id="slist"></div></details>
+  <details id="cr"><summary>Create your own system</summary><div id="crbox"></div></details>
+  <details>
+    <summary>My visuals</summary>
+    <div class="row" style="margin-top:6px"><select id="vt"></select></div>
+    <div class="row"><input type="file" id="vf" accept="image/*" multiple style="flex:1;min-width:0"><button id="vc" class="s">Clear</button></div>
+    <p class="m">Pick a body type, then add one or many 2:1 (equirectangular) images at once. Several images for one type are shared out across its bodies. A file whose name contains a type (e.g. ocean-1.jpg, lava.png, gas_3.png) goes to that type automatically; other files go to the type selected here. Without any image, a procedural texture is used.</p>
+  </details>
+  <p class="m">Sizes and orbits are compressed for viewing. Masses, radii and temperatures are generated from the parameters; values marked “est.” are estimates.</p>
+</div></div>
+<div id="toast"></div>
+<div id="card"><button id="cx" class="s" aria-label="Close data card">×</button><div id="cbody"></div><button id="center" hidden style="margin-top:8px">Enter system</button></div>
+<script>
+/* NASA Exoplanet Archive (PS_2026-12-06) nearest 120 host systems: [host, ly, ra, dec, Msun, Rsun, Teff, spectype, [[planet, Rearth, Mearth, period_d, a_AU, Teq_K|null, estimated]]] */
+window.CATALOG=[["Proxima Cen",4.24,217.39,-62.68,0.122,0.141,2900.0,"M5.5 V",[["Proxima Cen d",0.69,0.26,5.123,0.02881,282.0,1],["Proxima Cen b",1.01,1.05,11.185,0.04848,218.0,1]]],["Barnard's star",5.96,269.45,4.74,0.162,0.185,3195.0,"M3.5-4 V",[["Barnard d",0.7,0.26,2.34,0.0188,483.0,1],["Barnard b",0.72,0.3,3.154,0.0229,438.0,1],["Barnard c",0.74,0.34,4.124,0.0274,400.0,1],["Barnard e",0.64,0.19,6.739,0.0381,340.0,1]]],["eps Eri",10.45,53.23,-9.46,0.82,0.759,5020.0,"K2 V",[["eps Eri b",13.4,317.83,2680.0,3.53,null,1]]],["GJ 887",10.72,346.5,-35.85,0.495,0.468,3688.0,"M1 V",[["GJ 887 e",1.11,1.46,4.425,0.0417,544.0,1],["GJ 887 b",1.44,3.9,9.262,0.0683,426.0,1],["GJ 887 c",1.97,6.5,21.784,0.121,320.0,1],["GJ 887 d",1.87,6.1,50.77,0.212,241.0,1]]],["Ross 128",11.01,176.94,0.8,0.168,0.197,3192.0,"M4",[["Ross 128 b",1.1,1.4,9.866,0.0496,301.0,1]]],["Gl 725 A",11.49,280.68,59.64,0.33,0.351,3433.0,"M3",[["Gl 725 A b",1.32,2.78,11.22,0.068,null,1]]],["GJ 15 A",11.62,4.61,44.02,0.38,0.38,3607.0,"M1",[["GJ 15 A b",1.35,3.03,11.441,0.072,550.0,1],["GJ 15 A c",7.33,36.0,7600.0,5.4,null,1]]],["tau Cet",11.75,26.01,-15.93,0.783,0.822,4984.0,"",[["tau Cet g",1.16,1.75,20.0,0.133,null,1],["tau Cet h",1.18,1.83,49.41,0.243,null,1],["tau Cet f",1.45,3.93,636.13,1.334,null,1]]],["eps Ind A",11.87,330.87,-56.8,0.8,0.713,4700.0,"K5 V",[["eps Ind A b",43.16,2065.88,25450.0,15.76,275.0,1]]],["GJ 1061",11.98,54.0,-44.51,0.12,0.156,2953.0,"M5.5 V",[["GJ 1061 b",1.03,1.11,3.207,0.021,null,1],["GJ 1061 c",1.17,1.81,6.682,0.0342,null,1],["GJ 1061 d",1.15,1.67,13.066,0.054,null,1]]],["YZ Cet",12.11,18.13,-17.0,0.142,0.157,3151.0,"M4.5 V",[["YZ Cet b",0.91,0.7,2.021,0.01634,471.0,1],["YZ Cet c",1.04,1.14,3.06,0.02156,410.0,1],["YZ Cet d",1.02,1.09,4.656,0.02851,357.0,1]]],["Teegarden's Star",12.49,43.27,16.86,0.097,0.12,3034.0,"M7.0 V",[["Teegarden's Star b",1.04,1.16,4.906,0.0259,277.0,1],["Teegarden's Star c",1.01,1.05,11.416,0.0455,209.0,1],["Teegarden's Star d",0.95,0.82,26.13,0.0791,159.0,1]]],["Kapteyn",12.83,77.96,-45.04,0.281,0.291,3550.0,"",[["Kapteyn c",2.08,7.0,121.54,0.311,null,1]]],["Wolf 1061",14.04,247.57,-12.67,0.294,0.307,3342.0,"M3.5",[["Wolf 1061 b",1.19,1.91,4.887,0.0375,null,1],["Wolf 1061 c",1.39,3.41,17.872,0.089,null,1],["Wolf 1061 d",2.24,7.7,217.21,0.47,null,1]]],["GJ 9066",14.58,30.06,13.04,0.15,0.164,3154.0,"M5.0 V",[["GJ 9066 c",8.0,66.74,771.36,0.88,null,1]]],["GJ 674",14.84,262.17,-46.9,0.35,0.432,3600.0,"M2.5",[["GJ 674 b",2.96,11.09,4.694,0.039,null,1]]],["GJ 687",14.84,264.1,68.33,0.4,0.418,3413.0,"M3 V",[["GJ 687 b",4.16,17.2,38.142,0.163,null,1],["GJ 687 c",3.93,16.0,727.562,1.165,null,1]]],["GJ 876",15.25,343.32,-14.27,0.32,0.3,3294.0,"M4 V",[["GJ 876 d",2.04,6.83,1.938,0.02081,null,1],["GJ 876 c",10.86,226.98,30.088,0.12959,null,1],["GJ 876 b",22.4,723.22,61.117,0.20832,null,1],["GJ 876 e",3.66,14.6,124.26,0.3343,null,1]]],["GJ 1002",15.81,1.68,-7.55,0.12,0.137,3024.0,"M5.5 V",[["GJ 1002 b",1.02,1.08,10.347,0.0457,231.0,1],["GJ 1002 c",1.09,1.36,21.202,0.0738,182.0,1]]],["GJ 832",16.19,323.39,-49.01,0.45,0.442,3472.0,"M2/3 V",[["GJ 832 b",13.31,314.65,3853.0,3.7,null,1]]],["GJ 682",16.33,264.26,-44.32,0.27,0.351,3028.0,"M3.5 V",[["GJ 682 b",1.49,4.4,17.478,0.08,null,1],["GJ 682 c",2.46,8.7,57.32,0.176,null,1]]],["GJ 3323",17.53,75.49,-6.95,0.164,0.119,3159.0,"M4",[["GJ 3323 b",1.21,2.02,5.364,0.03282,null,1],["GJ 3323 c",1.25,2.31,40.54,0.1264,null,1]]],["GJ 251",18.2,103.7,33.27,0.35,0.36,3342.0,"M3.0 V",[["GJ 251 b",1.44,3.85,14.237,0.0808,336.0,1],["GJ 251 c",1.44,3.88,53.647,0.196,216.0,1]]],["GJ 411",18.51,165.83,35.97,0.39,0.368,3719.0,"M1.9",[["GJ 411 b",1.31,2.69,12.939,0.07879,350.0,1],["HD 95735 c",3.47,13.6,2946.0,2.94,null,1]]],["GJ 229",18.77,92.64,-21.87,0.509,0.583,3564.0,"M1/M2 V",[["GJ 229 A c",2.43,8.58,121.933,0.384,null,1],["GJ 229 b",3.73,14.94,579.475,1.086,null,1]]],["HD 180617",19.28,289.23,5.16,0.484,0.481,3534.0,"M2.5 V",[["HD 180617 b",3.19,12.21,105.911,0.343,null,1]]],["GJ 273",19.31,111.85,5.23,0.29,0.293,3382.0,"M3.5",[["GJ 273 c",1.05,1.18,4.723,0.03647,null,1],["GJ 273 b",1.33,2.89,18.65,0.0911,null,1]]],["HD 20794",19.58,50.0,-43.07,0.79,0.93,5368.0,"G6 V",[["HD 20794 b",1.23,2.15,18.314,0.1257,660.0,1],["HD 20794 d",1.34,2.98,89.68,0.3625,388.0,1],["HD 20794 e",1.53,4.77,147.02,0.509,null,1],["HD 20794 f",1.81,5.82,647.6,1.3541,null,1]]],["HN Lib",20.37,218.57,-12.52,0.291,0.299,3347.0,"M4.0 V",[["HN Lib b",1.58,5.46,36.116,0.1417,234.0,1]]],["GJ 896 A",20.42,352.97,19.94,0.436,0.515,3508.0,"M3.5 V",[["GJ 896 A b",22.3,718.29,284.39,0.63965,null,1]]],["GJ 581",20.54,229.86,-7.72,0.295,0.302,3500.0,"M3.0 V",[["GJ 581 e",1.28,2.48,3.148,0.02799,null,1],["GJ 581 b",4.76,20.5,5.369,0.0399,null,1],["GJ 581 c",2.04,6.81,12.921,0.0718,null,1]]],["GJ 338 B",20.65,138.59,52.68,0.64,0.58,4014.0,"M0 V",[["GJ 338 B b",2.86,10.6,24.422,0.142,391.0,1]]],["GJ 625",21.11,246.36,54.3,0.3,0.31,3499.0,"M2",[["GJ 625 b",1.32,2.82,14.628,0.07836,null,1]]],["HD 219134",21.3,348.34,57.17,0.779,0.753,4798.0,"K3 V",[["HD 219134 b",1.55,4.61,3.093,0.03754,951.0,0],["HD 219134 c",1.47,4.24,6.765,0.06322,789.0,0],["HD 219134 f",1.26,7.12,22.717,0.14163,523.0,0],["HD 219134 d",1.55,15.78,46.859,0.2294,410.0,0],["HD 219134 g",2.91,10.81,94.2,0.3753,null,1],["HD 219134 h",8.0,108.06,2247.0,3.11,null,1]]],["Gl 725 B",22.32,280.7,59.63,0.25,0.28,3379.0,"",[["Gl 725 B c",1.39,3.4,37.9,0.139,215.0,1]]],["LTT 1445 A",22.4,45.46,-16.59,0.257,0.265,3340.0,"M3.0",[["LTT 1445 A c",1.15,1.54,3.124,0.02661,508.0,0],["LTT 1445 A b",1.34,2.73,5.359,0.0381,431.0,0]]],["GJ 393",22.93,157.23,0.84,0.426,0.426,3579.0,"M2.0 V",[["GJ 393 b",1.16,1.71,7.027,0.05402,485.0,1]]],["GJ 4274",23.6,335.78,-17.61,0.18,0.19,3228.0,"M4.5 V",[["GJ 4274 b",1.34,2.97,1.634,0.0153,null,1],["GJ 4274 c",2.39,8.39,69.57,0.186,null,1]]],["GJ 667 C",23.63,259.75,-35.0,0.33,0.412,3350.0,"M1.5 V",[["GJ 667 C b",1.59,5.6,7.203,0.05043,null,1],["GJ 667 C c",1.43,3.8,28.14,0.125,null,1],["GJ 667 C f",1.31,2.7,39.026,0.156,null,1],["GJ 667 C e",1.31,2.7,62.24,0.213,null,1],["GJ 667 C g",1.51,4.6,256.2,0.549,null,1]]],["GJ 514",24.85,202.5,10.37,0.51,0.5,3728.0,"M0.5-1.0 V",[["GJ 514 b",1.56,5.2,140.43,0.422,202.0,1]]],["GJ 3378",25.19,90.3,59.59,0.262,0.275,3340.0,"M4 V",[["GJ 3378 b",1.25,2.3,21.45,0.09673,272.0,1]]],["GJ 1151",26.21,177.73,48.37,0.164,0.178,3280.0,"M 4.5V",[["GJ 1151 c",2.87,10.62,389.7,0.5714,null,1]]],["GJ 486",26.33,191.98,9.75,0.312,0.324,3317.0,"M3.5 V",[["GJ 486 b",1.29,2.77,1.467,0.01714,696.0,0]]],["Gl 686",26.61,264.48,18.6,0.426,0.427,3656.0,"M1.0 V",[["Gl 686 b",1.99,6.62,15.53,0.091,379.0,1]]],["GJ 1289",27.24,355.78,36.54,0.21,0.287,3296.0,"M4.5 Ve",[["GJ 1289 b",1.91,6.27,111.74,0.27,150.0,1]]],["61 Vir",27.73,199.6,-18.32,0.942,0.963,5577.0,"G5 V",[["61 Vir b",1.55,5.1,4.215,0.0502,null,1],["61 Vir c",4.34,18.2,38.021,0.2175,null,1],["61 Vir d",5.18,22.9,123.01,0.476,null,1]]],["CD Cet",28.07,48.35,4.78,0.161,0.175,3130.0,"M5.0 V",[["CD Cet b",1.45,3.95,2.291,0.0185,464.0,1]]],["HD 192310",28.69,303.83,-27.03,0.8,0.73,5166.0,"",[["HD 192310 b",4.1,16.9,74.72,0.32,355.0,1],["HD 192310 c",5.37,24.0,525.8,1.18,185.0,1]]],["GJ 849",28.7,332.42,-4.64,0.45,0.45,3467.0,"M3.5",[["GJ 849 b",12.48,283.82,1925.31,2.32,null,1],["GJ 849 c",13.31,314.65,5990.0,4.95,null,1]]],["GJ 433",29.56,173.86,-32.54,0.48,0.5,3472.0,"M1.5 V",[["GJ 433 b",1.86,6.04,7.37,0.062,null,1],["GJ 433 d",1.56,5.22,36.059,0.178,null,1],["GJ 433 c",6.77,32.42,5094.105,4.819,null,1]]],["GJ 367",30.7,146.12,-45.78,0.455,0.458,3522.0,"M1.0 V",[["GJ 367 b",0.74,0.5,0.322,0.0071,1329.0,0],["GJ 367 c",1.47,4.13,11.53,0.07682,null,1],["GJ 367 d",1.86,6.03,34.369,0.15912,null,1]]],["GJ 357",30.8,144.01,-21.67,0.342,0.337,3505.0,"M2.5 V",[["GJ 357 b",1.2,1.83,3.931,0.036,518.0,0],["GJ 357 c",1.39,3.4,9.125,0.061,401.0,1],["GJ 357 d",1.87,6.1,55.661,0.204,220.0,1]]],["HD 285968",30.89,70.74,18.95,0.5,0.478,3703.0,"M2 V",[["HD 285968 b",2.39,8.4,8.784,0.066,450.0,1]]],["GJ 3512",30.94,130.33,59.49,0.123,0.139,3141.0,"M5.5 V",[["GJ 3512 b",8.26,146.52,203.109,0.3376,null,1],["GJ 3512 c",8.17,143.98,2354.0,1.731,null,1]]],["G 192-15",31.09,90.62,49.86,0.132,0.198,2805.0,"M5.0 V",[["G 192-15 b",1.01,1.03,2.275,0.01723,454.0,1],["G 192-15 c",3.6,14.3,1219.0,1.137,56.0,1]]],["Wolf 1069",31.26,306.52,58.58,0.167,0.181,3158.0,"M5.0 V",[["Wolf 1069 b",1.06,1.26,15.564,0.0672,250.0,1]]],["GJ 680",31.55,263.81,-48.68,0.456,0.534,3603.0,"",[["GJ 680 b",100.42,7977.49,17281.665,10.138,null,1]]],["AU Mic",31.71,311.29,-31.34,0.6,0.82,3665.0,"M1 V",[["AU Mic b",4.79,8.99,8.463,0.07,555.0,0],["AU Mic d",1.01,1.05,12.736,0.09002,null,1],["AU Mic c",2.79,14.46,18.859,0.119,425.0,0],["AU Mic e",4.86,21.1,33.11,0.1702,null,1]]],["GJ 436",31.81,175.55,26.7,0.47,0.455,3350.0,"M2.5 V",[["GJ 436 b",4.17,22.1,2.644,0.0291,686.0,0]]],["Gl 49",32.14,15.67,62.35,0.515,0.511,3805.0,"M1.5 V",[["Gl 49 b",1.6,5.63,13.851,0.0905,null,1]]],["GJ 3988",32.32,255.85,51.41,0.184,0.197,3273.0,"M4.5 V",[["GJ 3988 b",1.42,3.69,6.944,0.0405,348.0,1]]],["HD 260655",32.63,99.29,17.57,0.439,0.439,3803.0,"M0 V",[["HD 260655 b",1.24,2.14,2.77,0.02933,709.0,0],["HD 260655 c",1.53,3.09,5.706,0.04749,557.0,0]]],["L 363-38",33.36,10.86,-41.3,0.21,0.274,3129.0,"",[["L 363-38 b",1.52,4.67,8.781,0.048,330.0,1]]],["GJ 1265",33.44,333.43,-17.69,0.178,0.192,3236.0,"M4.5 V",[["GJ 1265 b",2.17,7.4,3.651,0.026,null,1]]],["GJ 649",33.85,254.54,25.74,0.51,0.5,3734.0,"M1.0",[["GJ 649 b",8.0,82.0,600.1,1.112,null,1]]],["GJ 536",33.95,210.26,-2.65,0.528,0.529,3641.0,"M1 V",[["GJ 536 b",1.94,6.37,8.709,0.0668,451.0,1],["GJ 536 c",1.82,5.89,32.761,0.1617,290.0,1]]],["GJ 341",34.1,140.4,-60.28,0.48,0.507,3770.0,"M1",[["GJ 341 b",0.88,4.0,7.577,0.05911,629.0,0]]],["HIP 48714",34.34,149.03,62.79,0.58,0.647,4163.0,"M0.5 Ve",[["HIP 48714 b",5.18,22.9,17.818,0.112,null,1]]],["L 98-59",34.64,124.53,-68.31,0.292,0.316,3415.0,"M3 V",[["L 98-59 b",0.84,0.46,2.253,0.0223,620.0,0],["L 98-59 c",1.33,2.0,3.691,0.0309,526.0,0],["L 98-59 d",1.63,1.64,7.451,0.0494,416.0,0],["L 98-59 e",1.32,2.82,12.828,0.0712,347.0,1],["L 98-59 f",1.32,2.8,23.064,0.1052,285.0,1]]],["G 261-6",34.66,291.07,75.56,0.118,0.181,2750.0,"M5.5 V",[["G 261-6 b",1.09,1.37,5.454,0.02971,322.0,1]]],["HD 147379",35.11,244.17,67.24,0.58,0.57,4090.0,"M0.0 V",[["HD 147379 b",4.95,21.6,86.58,0.3193,null,1]]],["GJ 86",35.17,32.62,-50.82,0.93,0.77,5182.0,"",[["GJ 86 b",33.92,1404.81,15.765,0.11,null,1]]],["COCONUTS-2 A",35.51,117.3,-76.7,0.4,0.366,3552.0,"M3 V",[["COCONUTS-2 b",12.58,2383.71,402000000.0,7506.0,493.0,0]]],["HD 115404 A",35.82,199.22,17.02,0.83,0.862,5161.0,"",[["HD 115404 A b",6.51,30.83,10.495,0.088,null,1],["HD 115404 A c",57.62,3279.67,15319.225,11.364,null,1]]],["GJ 1148",35.92,175.43,42.75,0.344,0.359,3287.0,"",[["GJ 1148 b",8.0,96.7,41.38,0.166,null,1],["GJ 1148 c",8.0,68.06,532.58,0.912,null,1]]],["GJ 740",36.21,284.5,5.9,0.58,0.56,3913.0,"M1.0 V",[["GJ 740 b",1.34,2.96,2.378,0.029,829.0,1]]],["HD 3651",36.31,9.84,21.25,0.799,0.872,5221.0,"K0 V",[["HD 3651 b",8.0,72.47,62.25,0.295,null,1]]],["Ross 508",36.56,230.96,17.46,0.177,0.211,3071.0,"M4.5 V",[["Ross 508 b",1.45,4.0,10.77,0.05366,null,1]]],["HD 222237",37.33,354.91,-72.73,0.76,0.71,4751.0,"K3 V",[["HD 222237 b",37.5,1649.53,14892.0,10.8,null,1]]],["HD 141004",38.53,236.61,7.35,1.052,1.389,5885.0,"",[["HD 141004 b",3.48,13.63,15.508,0.1238,null,1]]],["GJ 414 A",38.78,167.77,30.45,0.65,0.68,4120.0,"K7 V",[["GJ 414 A b",2.63,7.6,50.8,0.2324,309.0,0],["GJ 414 A c",8.4,53.83,749.83,1.4,125.0,0]]],["GJ 96",38.92,35.56,47.88,0.6,0.665,3785.0,"M2",[["GJ 96 b",4.61,19.66,73.94,0.291,null,1]]],["Gl 410",38.92,165.66,21.97,0.55,0.543,3842.0,"",[["Gl 410 b",2.39,8.4,6.02,0.0531,null,1]]],["GJ 180",38.95,73.46,-17.78,0.43,0.509,3371.0,"M2 V",[["GJ 180 b",1.96,6.49,17.133,0.092,null,1],["GJ 180 c",1.94,6.4,24.329,0.129,null,1],["GJ 180 d",2.21,7.56,106.3,0.309,null,1]]],["GJ 806",39.28,311.27,44.5,0.413,0.414,3600.0,"M1.5 V",[["GJ 806 b",1.33,1.9,0.926,0.01406,940.0,0],["GJ 806 c",1.8,5.8,6.641,0.0523,490.0,1]]],["Gliese 12",39.82,3.96,13.56,0.255,0.265,3328.0,"M3.0 V",[["Gliese 12 b",0.93,0.95,12.761,0.0668,315.0,0]]],["GJ 179",40.3,73.02,6.48,0.357,0.38,3370.0,"M3.5 V",[["GJ 179 b",11.83,260.61,2288.0,2.41,null,1]]],["55 Cnc B",40.7,133.17,28.32,0.26,0.274,3286.0,"M4.5 V",[["55 Cnc B b",1.4,3.5,6.799,0.044,null,1],["55 Cnc B c",1.57,5.3,33.747,0.13,null,1]]],["LHS 475",40.71,290.24,-82.56,0.262,0.279,3300.0,"M3.5 V",[["LHS 475 b",0.99,0.97,2.029,0.02037,586.0,1]]],["HD 69830",40.96,124.6,-12.64,0.86,0.887,5385.0,"",[["HD 69830 b",2.78,10.2,8.667,0.0785,null,1],["HD 69830 c",3.11,11.8,31.56,0.186,null,1],["HD 69830 d",4.32,18.1,197.0,0.63,null,1]]],["55 Cnc",41.05,133.15,28.33,1.015,0.98,5198.0,"G8 V",[["55 Cnc e",1.88,7.99,0.737,0.01544,1831.0,0],["55 Cnc b",12.27,276.0,14.652,0.118,700.0,1],["55 Cnc c",8.0,56.6,44.394,0.247,null,1],["55 Cnc f",8.0,48.5,260.58,0.802,null,1],["55 Cnc d",30.96,1214.1,4799.0,5.6,null,1]]],["GJ 1132",41.14,153.71,-47.15,0.195,0.221,3229.0,"M4.5 V",[["GJ 1132 b",1.19,1.84,1.629,0.0157,584.0,0],["GJ 1132 c",1.33,2.91,8.929,0.0476,300.0,1]]],["GJ 422",41.3,168.98,-57.54,0.35,0.432,3323.0,"M3.5 V",[["GJ 422 b",2.96,11.07,20.129,0.111,null,1]]],["HD 190007",41.47,300.7,3.33,0.77,0.79,4610.0,"K4 V",[["HD 190007 b",3.84,15.5,11.724,0.092,null,1]]],["HIP 56998",41.68,175.26,-44.4,0.653,0.63,4675.0,"",[["HD 101581 b",0.96,0.85,4.466,0.046,834.0,1],["HD 101581 c",0.99,0.96,6.204,0.0573,747.0,1]]],["HD 147513",42.08,246.01,-39.19,1.11,1.061,5883.0,"",[["HD 147513 b",15.1,385.0,528.4,1.32,null,1]]],["HD 40307",42.19,88.52,-60.02,0.77,0.717,4956.0,"K2.5 V",[["HD 40307 b",1.45,4.0,4.312,0.0468,910.0,1],["HD 40307 c",1.99,6.6,9.618,0.0799,696.0,1],["HD 40307 d",2.63,9.5,20.432,0.1321,541.0,1],["HD 40307 f",1.56,5.2,51.76,0.247,398.0,1],["HD 40307 g",2.1,7.1,197.8,0.6,255.0,1]]],["HD 211970",42.82,335.57,-54.56,0.61,0.673,4127.0,"K7 V",[["HD 211970 b",3.35,13.0,25.201,0.143,null,1]]],["ups And",43.72,24.2,41.4,1.3,1.56,6200.0,"F8 V",[["ups And b",10.6,218.53,4.617,0.05922,null,1],["ups And c",20.54,629.6,241.258,0.82777,null,1],["ups And d",32.52,1313.22,1276.46,2.51329,null,1]]],["HD 22496",44.34,53.76,-48.42,0.684,0.674,4385.0,"",[["HD 22496 b",1.59,5.57,5.091,0.051,573.0,1]]],["GJ 3779",44.82,200.73,24.46,0.27,0.281,3324.0,"M4.0 V",[["GJ 3779 b",2.31,8.0,3.023,0.026,null,1]]],["47 UMa",45.0,164.86,40.43,1.06,1.213,5872.0,"G1 V",[["47 UMa b",23.93,804.08,1078.0,2.1,null,1],["47 UMa c",9.11,171.62,2391.0,3.6,null,1],["47 UMa d",18.25,521.22,14002.0,11.6,null,1]]],["TOI-540",45.67,76.31,-47.94,0.159,0.19,3216.0,"M V",[["TOI-540 b",0.9,0.69,1.239,0.01223,611.0,1]]],["gam Cep",46.0,354.84,77.63,1.26,4.66,4888.0,"K1 IV",[["gam Cep b",18.11,514.88,904.0,1.978,null,1]]],["GJ 480",46.43,189.71,11.7,0.45,0.449,3509.0,"M3.5 Ve",[["GJ 480 b",2.48,8.8,9.554,0.068,406.0,1]]],["GJ 685",46.69,263.9,61.68,0.55,0.54,3816.0,"M0.5",[["GJ 685 b",2.52,9.0,24.16,0.1344,null,1]]],["CWISEP J193518.59-154620.3",47.06,293.83,-15.77,0.024,0.051,2081.0,"Y",[["CWISEP J193518.59-154620.3 b",74.3,4926.34,9207.932,2.48,390.0,1]]],["HIP 79431",47.4,243.17,-18.88,0.49,0.565,3191.0,"M3 V",[["HIP 79431 b",21.3,667.41,111.7,0.36,null,1]]],["GJ 1214",47.76,258.83,4.96,0.182,0.216,3101.0,"M4 V",[["GJ 1214 b",2.73,8.41,1.58,0.01505,567.0,0]]],["HD 136352",47.89,230.44,-48.32,0.87,1.058,5664.0,"G4 V",[["HD 136352 b",1.66,4.72,11.578,0.0964,905.0,0],["HD 136352 c",2.92,11.24,27.592,0.1721,677.0,0],["HD 136352 d",2.56,8.82,107.245,0.425,431.0,0]]],["LHS 3844",48.55,340.5,-69.17,0.151,0.189,3080.0,"M4.5-M5.0",[["LHS 3844 b",1.29,2.37,0.463,0.00624,816.0,0]]],["HD 86728",48.66,150.25,31.92,0.967,1.237,5610.0,"",[["HD 86728 b",2.62,9.43,31.151,0.1916,null,1]]],["Gl 378",48.77,150.59,48.08,0.56,0.56,3879.0,"M1",[["Gl 378 b",3.35,13.02,3.822,0.03943,830.0,1]]],["LHS 1140",48.88,11.25,-15.27,0.184,0.216,3096.0,"M4.5 V",[["LHS 1140 c",1.27,1.91,3.778,0.027,422.0,0],["LHS 1140 b",1.73,5.6,24.737,0.0946,226.0,0]]],["GJ 317",49.57,130.24,-23.45,0.402,0.403,3496.0,"M3.5 V",[["GJ 317 b",18.58,536.49,695.69,1.138,null,1],["GJ 317 c",16.75,454.49,6500.0,5.04,null,1]]],["GJ 238",49.62,98.45,-58.53,0.419,0.431,3485.0,"M2.5 V",[["GJ 238 b",0.57,0.12,1.745,0.02123,758.0,1]]],["HD 238090",49.69,183.09,54.49,0.578,0.57,3933.0,"M0.0 V",[["HD 238090 b",2.06,6.89,13.671,0.0932,470.0,1]]],["HD 140901",49.75,236.87,-37.92,0.99,0.992,5737.0,"G7 IV",[["HD 140901 b",3.85,15.57,9.024,0.085,null,1],["HD 140901 c",19.34,572.09,14386.0,11.8,null,1]]],["51 Peg",50.43,344.37,20.77,1.07,1.19,5761.0,"",[["51 Peg b",9.84,193.88,4.231,0.052,null,1]]],["TYC 2187-512-1",50.47,320.53,22.93,0.498,0.495,3734.0,"M1.0 V",[["TYC 2187-512-1 b",8.0,104.88,691.9,1.22,null,1]]]];
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const K={AU_KM:149597870.7,LY_AU:63241.077,PC_LY:3.26156,ME:5.9722e24,MJ:1.89813e27,MS:1.98841e30,RE:6371,RJ:71492};
+const TYPES=['earth','comet','rocky','desert','ocean','lava','frozen','neptune','gas','hotgas','asteroid','star'];
+const PAL={rocky:[[70,60,55],[130,115,100],[185,170,155]],desert:[[120,70,40],[190,130,70],[232,192,132]],
+ lava:[[20,10,10],[125,32,10],[255,150,35]],frozen:[[170,200,220],[222,236,246],[255,255,255]],
+ neptune:[[40,80,170],[72,122,204],[125,175,232]],gas:[[170,120,80],[222,192,152],[242,228,204],[150,100,70]],
+ hotgas:[[60,20,40],[120,40,60],[205,92,72]]};
+/* ---------- random + noise ---------- */
+function hs(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function mb(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function H(x,y,z,s){let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1440662683)^Math.imul(s,1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+const sm=t=>t*t*(3-2*t),lp=(a,b,t)=>a+(b-a)*t;
+function n3(x,y,z,s){const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),fx=sm(x-ix),fy=sm(y-iy),fz=sm(z-iz);
+ const g=(a,b,c)=>H(ix+a,iy+b,iz+c,s);
+ return lp(lp(lp(g(0,0,0),g(1,0,0),fx),lp(g(0,1,0),g(1,1,0),fx),fy),lp(lp(g(0,0,1),g(1,0,1),fx),lp(g(0,1,1),g(1,1,1),fx),fy),fz)}
+function fbm(x,y,z,s,o=4){let v=0,a=.5,f=1;for(let i=0;i<o;i++){v+=a*n3(x*f,y*f,z*f,s+i);a/=2;f*=2}return v/.9375}
+function ramp(t,p){t=Math.min(.999,Math.max(0,t))*(p.length-1);const i=Math.floor(t),f=t-i;return p[i].map((c,k)=>lp(c,p[i+1][k],f))}
+function bb(T){T/=100;const c=v=>Math.max(0,Math.min(255,v))/255;
+ const r=T<=66?255:329.7*Math.pow(T-60,-.1332),g=T<=66?99.47*Math.log(T)-161.1:288.1*Math.pow(T-60,-.0755),b=T>=66?255:T<=19?0:138.5*Math.log(T-10)-305;
+ return new THREE.Color(c(r),c(g),c(b))}
+/* ---------- generation ---------- */
+function classify(r,T,R){if(r>=8)return T>1000?'hotgas':'gas';if(r>=3.5)return 'neptune';
+ if(T>1000)return 'lava';if(T<180)return 'frozen';if(T>320)return 'desert';return R()<.5&&r<=2?'ocean':'rocky'}
+function genSystem(R,i){
+ const m=.1*Math.pow(30,Math.pow(R(),1.3)),rad=m<1?Math.pow(m,.8):Math.pow(m,.57);
+ const L=m<.43?.23*Math.pow(m,2.3):m<2?Math.pow(m,4):1.4*Math.pow(m,3.5),T=5772*Math.pow(L/(rad*rad),.25);
+ const ly=3+380*Math.pow(R(),2),th=R()*6.283,ph=Math.acos(2*R()-1);
+ const sys={name:'U-'+String(i+1).padStart(3,'0'),ly,dir:[Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th)],planets:[],ast:[],belt:null};
+ sys.star={kind:'star',name:sys.name+' A',mass:m,radius:rad,teff:T,lum:L,ly,type:'star'};
+ const np=Math.floor(R()*7),frost=2.7*Math.sqrt(L);let a=(.04+R()*.25)*Math.sqrt(L);
+ for(let k=0;k<np;k++){a*=1.4+R()*1.2;const teq=255*Math.pow(L,.25)/Math.sqrt(a);
+  const r=a>frost*.8?(R()<.5?3+R()*9:.5+R()*3.5):(R()<.12?3+R()*8:.4+R()*2.4);
+  const ms=r<1.6?Math.pow(r,3.7):r<8?2.7*Math.pow(r,1.3):5*Math.pow(r,1.6);
+  sys.planets.push({kind:'planet',name:sys.name+' '+'bcdefgh'[k],a,teq,radius:r,mass:ms,P:365.25*Math.sqrt(a*a*a/m),type:classify(r,teq,R),ly,a0:R()*6.283,seed:Math.floor(R()*1e6)})}
+ if(R()<.55){const ab=frost*(.9+R()*.5);sys.belt={a:ab};
+  for(let j=0;j<3;j++){const d=Math.pow(10,1+R()*2.6),aa=ab*(.9+R()*.2);
+   sys.ast.push({kind:'asteroid',name:sys.name+' ast-'+(j+1),diam:d,radius:d/2,mass:2000*4/3*Math.PI*Math.pow(d*500,3),a:aa,P:365.25*Math.sqrt(aa*aa*aa/m),type:'asteroid',ly,a0:R()*6.283,seed:Math.floor(R()*1e6)})}}
+ {const nc=R()<.6?1+Math.floor(R()*2):0;for(let j=0;j<nc;j++){const d=1+R()*18,e=.55+R()*.4,aa=frost*(1.6+R()*7);
+  sys.ast.push({kind:'asteroid',comet:true,name:sys.name+' comet-'+(j+1),diam:d,radius:d/2,mass:500*4/3*Math.PI*Math.pow(d*500,3),a:aa,e,inc:(R()-.5)*.8,w:R()*6.283,P:365.25*Math.sqrt(aa*aa*aa/m),type:'comet',ly,a0:R()*6.283,seed:Math.floor(R()*1e6)})}}
+ return sys}
+/* ---------- time, impacts, supernovas ---------- */
+let evR=mb(1),sim=0,speed=1,autoMode=true,quietInfo=false,cardOn=false,playing=true,fx=[],events=[],selObj=null,lastInfo=0,rebuild=null,beltPts=null,toastT=0;
+let seek=false;const curSpeed=()=>playing?(seek?1e7:(autoMode?autoSpeed():speed)):0;
+function autoSpeed(){if(mode!=='sys'||!cur||!cur.planets.length)return 1e6;return Math.max(1e-7,Math.min(...cur.planets.map(p=>p.P))/365.25/12)} /* sim years per real second; 0 when paused */
+const lifetime=m=>1e10*Math.pow(m,-2.5);
+function fmtDur(t){return t<60?t.toFixed(t<10?1:0)+' s':t<3600?(t/60).toFixed(1)+' min':t<86400?(t/3600).toFixed(1)+' h':(t/86400).toFixed(1)+' days'}
+function fmtT(y){const q=y*31557600;return y>=1e9?(y/1e9).toFixed(2)+' Gyr':y>=1e6?(y/1e6).toFixed(2)+' Myr':y>=1e3?(y/1e3).toFixed(1)+' kyr':y>=1?y.toFixed(1)+' yr':y>=.08?(y*12).toFixed(1)+' months':q>=86400?(q/86400).toFixed(1)+' days':q>=3600?(q/3600).toFixed(1)+' hours':q>=60?(q/60).toFixed(1)+' min':q.toFixed(q<10?2:1)+' s'}
+function renderLog(){$('log').innerHTML=events.slice(0,8).map((e,i)=>'<div data-i="'+i+'" style="cursor:pointer"><b>'+fmtT(e.t)+'</b> '+e.text+'</div>').join('')}
+function log(s,t){seek=false;const text=s.name+' · '+t;events.unshift({t:sim,text,s});renderLog();const e=$('toast');e.textContent=text;placeToast(e);e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{e.style.opacity=0},4500)}
+function ping(s,size,col){if(mode!=='map')return;const mm=pick.find(o=>o.userData.sys===s);if(mm)flash(null,size,col,2.4,mm)}
+function pulseStars(){if(!universe.length)return;const k=s=>{const st=s.star,rem=(st.life-st.age0-sim)/st.life;return 1+Math.max(0,1-rem/.2)*.25*Math.sin(tick*9)};
+ if(mode==='map')pick.forEach(m=>{const s=m.userData.sys;if(s&&s.star.mass>=8&&!s.star.remnant)m.scale.setScalar(k(s))});
+ else if(mode==='sys'&&cur&&cur.star.mass>=8&&!cur.star.remnant){const m=bodyMesh(cur.star);if(m)m.scale.setScalar(k(cur))}}
+function genUniverse(seed,n=28){const R=mb(hs(seed)),X=mb(hs(seed+'-x')),u=[];evR=mb(hs(seed+'-ev'));sim=0;events=[];
+ for(let i=0;i<n;i++){const s=genSystem(R,i),st=s.star;
+  if(X()<.14){const oL=st.lum;st.mass=8+17*Math.pow(X(),1.5);st.radius=1.6*Math.pow(st.mass,.6);st.lum=1.4*Math.pow(st.mass,3.5);st.teff=5772*Math.pow(st.lum/(st.radius*st.radius),.25);
+   const k=Math.sqrt(st.lum/oL);s.planets.forEach(p=>{p.a*=k;p.P=365.25*Math.sqrt(p.a*p.a*p.a/st.mass)});s.ast.forEach(a=>{a.a*=k;a.P=365.25*Math.sqrt(a.a*a.a*a.a/st.mass)});if(s.belt)s.belt.a*=k}
+  st.life=lifetime(st.mass);st.age0=Math.min(X()*(st.mass>=8?.9:.5)*st.life,(1+X()*9)*1e9);s.pos=s.dir.map(v=>v*s.ly);
+  s.planets.forEach(p=>{p.teq0=p.teq;p.heat=0;p.scars=[];p.hits=0});u.push(s)}
+ return u}
+function pois(l){if(l>20)return Math.round(l);const L=Math.exp(-l);let k=0,p=1;do{k++;p*=evR()}while(p>L);return k-1}
+function flash(pos,size,col,dur,par){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));if(par)par.add(sp);else{sp.position.copy(pos);world.add(sp)}sp.scale.setScalar(size);fx.push({kind:'flash',sp,t:0,dur,size})}
+function bodyMesh(o){return world.children.find(m=>m.userData&&m.userData.obj===o)}
+function retex(s,p){if(cur!==s||mode!=='sys')return null;const m=bodyMesh(p);if(m){m.userData.proc=makeTex(p.type,p.seed,p.scars);m.userData.type=p.type;applyUserTex(m,p.type)}return m}
+function impact(s){const pl=s.planets,w=pl.map(p=>p.radius*p.radius/Math.sqrt(p.a));let x=evR()*w.reduce((a,b)=>a+b,0),i=0;while(i<pl.length-1&&(x-=w[i])>0)i++;const p=pl[i];
+ let named=null,d;if(s.ast.length&&evR()<.12){named=s.ast.splice(Math.floor(evR()*s.ast.length),1)[0];d=named.diam}else d=Math.pow(10,.4+evR()*2.4);
+ const m=2000*4/3*Math.PI*Math.pow(d*500,3),q=m/(p.mass*K.ME),solid=p.radius<3.5,r0=p.radius;let what;
+ if(q>1e-5&&solid){what='giant impact, surface melted';p.heat=1800;p.molten=true;p.type='lava';p.note='molten after a giant impact'}
+ else if(q>1e-7&&solid){what='mass-extinction-level impact';p.heat=Math.max(p.heat,120);if(p.type==='ocean'||p.type==='rocky'||p.type==='earth')p.note='impact winter after a major strike'}
+ else if(q>1e-9)what=solid?'large impact':'atmospheric scar';
+ else if(!named)return;else what='impact';
+ p.mass+=m/K.ME;p.radius*=Math.pow(1+m/(p.mass*K.ME),1/3);p.hits++;s.hits=(s.hits||0)+1;p.teq=p.teq0+p.heat;
+ p.scars.push({lon:evR()*6.2832,lat:Math.asin(2*evR()-1),r:2+3*Math.log10(d)});if(p.scars.length>40)p.scars.shift();
+ log(s,p.name+': '+what+' ('+f(d,1)+' km impactor'+(named?', '+named.name:'')+')');ping(s,q>1e-5&&solid?30:q>1e-7&&solid?20:12,q>1e-5&&solid?0xff8844:0xffcc66);
+ if(cur===s&&mode==='sys'){if(named){const j=movers.findIndex(o=>o.o===named);if(j>=0){const mm=movers[j].m;named._pos=mm.position.clone();killOrbit(mm);world.remove(mm);dropLabel(mm);if(movers[j].tail)world.remove(movers[j].tail);pick=pick.filter(o=>o!==mm);movers.splice(j,1)}}
+  const mesh=bodyMesh(p);if(mesh){const a0=evR()*6.283,R0=mesh.position.length()*1.5+10,st0=named&&named._pos?named._pos:new THREE.Vector3(Math.cos(a0)*R0,0,Math.sin(a0)*R0);
+   const pr=new THREE.Mesh(new THREE.SphereGeometry(.25+.12*Math.log10(d),12,10),new THREE.MeshBasicMaterial({color:0xffaa66}));pr.position.copy(st0);world.add(pr);
+   {const T=Math.max(1e-5,.08*p.P/365.25);fx.push({kind:'proj',pr,mesh,from:st0.clone(),t:0,dur:T,sim:1,done:()=>{const m2=retex(s,p);if(m2){m2.scale.multiplyScalar(p.radius/r0);flash(m2.position.clone(),3+Math.log10(d)*2,0xffcc88,1.3)}}})}}}}
+function supernova(s){const st=s.star,m=st.mass,bh=m>20;st.remnant=bh?'black hole':'neutron star';st.diedAt=sim;st.mass=bh?m*.3:1.4;st.radius=bh?1e-5:1.4e-5;st.teff=bh?0:6e5;st.lum=1e-4;
+ const lost=s.planets.filter(p=>p.a<50),kept=s.planets.filter(p=>p.a>=50);lost.forEach(p=>p.doom=true);
+ kept.forEach(p=>{if(p.radius>=3.5){p.radius*=.25;p.mass*=.1}p.type=classify(p.radius,30,()=>1);p.teq0=30;p.heat=0;p.teq=30;p.molten=false;p.note='atmosphere stripped and frozen by the supernova'});
+ s.planets=kept;s.nebula={t0:sim,ej:Math.max(0,m-st.mass),kind:'supernova remnant',delay:5e6+evR()*9e7};log(s,'SUPERNOVA: '+st.name+' ('+f(m,1)+' M☉) collapsed to a '+st.remnant+'; '+lost.length+' planet(s) vaporized, '+kept.length+' stripped');
+ universe.forEach(o=>{if(o===s)return;const d=Math.hypot(o.pos[0]-s.pos[0],o.pos[1]-s.pos[1],o.pos[2]-s.pos[2]);if(d<30&&o.planets.length){o.planets.forEach(p=>{p.note=(p.note?p.note+'; ':'')+'sterilized by supernova radiation'});log(o,'sterilizing radiation from '+st.name+' ('+f(d,1)+' ly away)');ping(o,25,0x66ffcc)}});
+ if(mode==='map'){const mm=pick.find(o=>o.userData.sys===s);if(mm){flash(null,45,0xffffff,5,mm);{const sh=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),new THREE.MeshBasicMaterial({color:0xaaccff,transparent:true,opacity:.5,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));mm.add(sh);fx.push({kind:'shell',map:true,sh,t:0,dur:6,maxR:50})}mm.material.color.set(bh?0x331100:0xbfd8ff);mm.scale.setScalar(.5);nebMap(s)}}
+ else if(cur===s){flash(new THREE.Vector3(),70,0xffffff,4);const sh=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),new THREE.MeshBasicMaterial({color:0xaaccff,transparent:true,opacity:.5,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));world.add(sh);fx.push({kind:'shell',sh,t:0,dur:7,maxR:cs.dist})}
+ if(mode==='sys'&&cur===s){autoMode=false;speed=.083333;$('sp').value='0.083333'}}
+function wdeath(s){const st=s.star,m=st.mass,ej=Math.max(0,m-.6);st.remnant='white dwarf';st.diedAt=sim;st.mass=.6;st.radius=.0126;st.teff=25000;st.lum=2e-3;
+ const lost=s.planets.filter(p=>p.a<1.2+1.2*m),kept=s.planets.filter(p=>p.a>=1.2+1.2*m);lost.forEach(p=>p.doom=true);
+ kept.forEach(p=>{p.a*=m/.6;p.P=365.25*Math.sqrt(p.a*p.a*p.a/.6);p.teq=p.teq0=Math.max(20,255*Math.pow(2e-3,.25)/Math.sqrt(p.a)*1.0);p.heat=0;p.molten=false;if(p.radius>=3.5){p.radius*=.6;p.mass*=.5}p.type=classify(p.radius,p.teq,()=>1);p.note='scorched by the red giant, now orbiting a white dwarf'});
+ s.ast.forEach(a=>{a.a*=m/.6;a.P=365.25*Math.sqrt(a.a*a.a*a.a/.6)});if(s.belt)s.belt.a*=m/.6;
+ s.planets=kept;s.nebula={t0:sim,ej,kind:'planetary nebula',delay:3e6+evR()*6e7};
+ log(s,'DEATH: '+st.name+' ('+f(m,2)+' M☉) swelled into a red giant, shed '+f(ej,2)+' M☉ as a planetary nebula and left a white dwarf; '+lost.length+' planet(s) engulfed');
+ if(mode==='map')nebMap(s);
+ else if(mode==='sys'&&cur===s){flash(new THREE.Vector3(),55,0x66ffd0,4);const sh=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),new THREE.MeshBasicMaterial({color:0x66ffd0,transparent:true,opacity:.4,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));world.add(sh);fx.push({kind:'shell',sh,t:0,dur:7,maxR:cs.dist});autoMode=false;speed=.083333;$('sp').value='0.083333'}
+ else ping(s,30,0x66ffd0)}
+function nebMap(s){const mm=pick.find(o=>o.userData.sys===s);if(!mm)return;mm.material.color.set(s.star.remnant==='white dwarf'?0xe8f0ff:s.star.remnant==='black hole'?0x331100:0xbfd8ff);mm.scale.setScalar(.5);
+ if(mm.userData.neb||!s.nebula)return;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:s.nebula.kind==='planetary nebula'?0x40e0b0:0xff6aa0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.55}));sp.scale.setScalar(11);mm.add(sp);mm.userData.neb=sp}
+function newStar(s){const nb=s.nebula;nb.formed=true;const idx=universe.length,R=mb(hs(s.name+'-born-'+sim));
+ const ns=genSystem(R,idx),st=ns.star,m2=Math.max(.1,Math.min(st.mass,nb.ej*.5));
+ const rad=m2<1?Math.pow(m2,.8):Math.pow(m2,.57),L=m2<.43?.23*Math.pow(m2,2.3):m2<2?Math.pow(m2,4):1.4*Math.pow(m2,3.5),T=5772*Math.pow(L/(rad*rad),.25),k=Math.sqrt(L/st.lum);
+ st.mass=m2;st.radius=rad;st.lum=L;st.teff=T;ns.planets.forEach(p=>{p.a*=k;p.P=365.25*Math.sqrt(p.a*p.a*p.a/m2)});ns.ast.forEach(a=>{a.a*=k;a.P=365.25*Math.sqrt(a.a*a.a*a.a/m2)});if(ns.belt)ns.belt.a*=k;
+ const off=[0,0,0].map(()=>(R()-.5)*6),pos=[s.pos[0]+off[0],s.pos[1]+off[1],s.pos[2]+off[2]],ly=Math.hypot(...pos)||1;
+ ns.pos=pos;ns.ly=ly;ns.dir=pos.map(v=>v/ly);st.ly=ly;ns.planets.forEach(p=>p.ly=ly);ns.ast.forEach(a=>a.ly=ly);
+ ns.name='N-'+String(universe.filter(x=>/^N-/.test(x.name)).length+1).padStart(2,'0');st.name=ns.name+' A';ns.planets.forEach((p,j)=>{p.name=ns.name+' '+'bcdefgh'[j]});ns.ast.forEach((a,j)=>{a.name=ns.name+(a.comet?' comet-':' ast-')+(j+1)});
+ st.life=lifetime(m2);st.age0=0;st.bornFrom=s.name;ns.hits=0;ns.planets.forEach(p=>{p.teq0=p.teq;p.heat=0;p.scars=[];p.hits=0});
+ universe.push(ns);log(s,'NEW SYSTEM: the nebula collapsed and formed '+ns.name+' ('+f(m2,2)+' M☉ star, '+ns.planets.length+' planet(s)) '+f(Math.hypot(off[0],off[1],off[2]),1)+' ly away');
+ if(mode==='map'){const mm=pick.find(o=>o.userData.sys===s);if(mm&&mm.userData.neb){mm.remove(mm.userData.neb);mm.userData.neb=null}rebuildMapKeep=true;rebuild='map'}
+ else fillList()}
+const nebCount0=0;let nebCount=0,rebuildMapKeep=false;
+function interloper(s){const st=s.star,rogue=evR()<.4,dead=!!st.remnant;let capt=evR()<(rogue?.15:.3),kind=rogue?'rogue planet':(evR()<.5?'interstellar comet':'interstellar asteroid');
+ const sp=(5+evR()*60).toFixed(0);let o=null,nm='';
+ if(capt){nm=rogue?s.name+' planet '+(s.np=(s.np||0)+1):kind==='interstellar comet'?s.name+' comet '+(s.nc=(s.nc||s.ast.filter(a=>a.comet).length)+1):s.name+' asteroid '+(s.na=(s.na||0)+1);const far=Math.min(60,Math.max(2,...s.planets.map(p=>p.a),...s.ast.map(a=>a.a))),aa=far*(1.3+evR()*2.5),m=st.mass;
+  if(rogue){const r=evR()<.7?.5+evR()*3:3+evR()*9,ms=r<1.6?Math.pow(r,3.7):r<8?2.7*Math.pow(r,1.3):5*Math.pow(r,1.6),teq=dead?25:255*Math.pow(st.lum,.25)/Math.sqrt(aa);
+   o={kind:'planet',name:nm,a:aa,teq,teq0:teq,radius:r,mass:ms,P:365.25*Math.sqrt(aa*aa*aa/m),type:classify(r,teq,evR),ly:s.ly,a0:evR()*6.283,seed:Math.floor(evR()*1e6),heat:0,scars:[],hits:0,note:'rogue planet captured from interstellar space'};s.planets.push(o)}
+  else{const d=1+evR()*30,com=kind==='interstellar comet';o={kind:'asteroid',comet:com,name:nm,diam:d,radius:d/2,mass:(com?500:2000)*4/3*Math.PI*Math.pow(d*500,3),a:aa,P:365.25*Math.sqrt(aa*aa*aa/m),type:com?'comet':'asteroid',ly:s.ly,a0:evR()*6.283,seed:Math.floor(evR()*1e6)};
+   if(com){o.e=.55+evR()*.4;o.inc=(evR()-.5)*1.2;o.w=evR()*6.283}s.ast.push(o)}
+  s.captured=(s.captured||0)+1;log(s,kind+' '+nm+' arrived at '+sp+' km/s and was captured into orbit at '+f(aa,1)+' AU')}
+ else{s.flybys=(s.flybys||0)+1;log(s,kind+' passed through the system at '+sp+' km/s and left again')}
+ if(mode==='sys'&&cur===s){const a0=evR()*6.283,R0=cs.dist*.9,A=new THREE.Vector3(Math.cos(a0)*R0,(evR()-.5)*R0*.3,Math.sin(a0)*R0),B=capt?new THREE.Vector3(Math.cos(a0+.9)*20,0,Math.sin(a0+.9)*20):A.clone().multiplyScalar(-1).add(new THREE.Vector3(-A.z,0,A.x).normalize().multiplyScalar(R0*(.35+evR()*.3)*(evR()<.5?1:-1)));
+  const pr=new THREE.Mesh(new THREE.SphereGeometry(.6,14,10),new THREE.MeshBasicMaterial({color:rogue?0x88aaff:0xddeeff}));pr.position.copy(A);world.add(pr);
+  const t=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0x99bbff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));t.scale.setScalar(5);pr.add(t);
+  fx.push({kind:'fly',pr,from:A,to:B,t:0,dur:capt?3:4.5,done:()=>{if(capt)rebuild=s}})}
+ else ping(s,capt?20:12,0x99bbff)}
+function bhPull(dy){const bhs=universe.filter(x=>x.star.remnant==='black hole');
+ for(const b of bhs){const M=b.star.mass,rc=20+10*M;
+  for(const v of universe.slice()){if(v===b||!universe.includes(v)||v.star.remnant==='black hole'||v.star.mass>=M)continue;
+   const d=Math.max(.5,Math.hypot(v.pos[0]-b.pos[0],v.pos[1]-b.pos[1],v.pos[2]-b.pos[2]));if(d>rc)continue;
+   if(evR()<1-Math.exp(-5e-11*M*(rc/d)*(rc/d)*dy))eatStar(b,v,d)}}}
+function eatStar(b,v,d){const st=b.star,vm=v.star.mass,np=v.planets.length;st.mass+=vm;st.starsEaten=(st.starsEaten||0)+1;st.accreted=(st.accreted||0)+vm*K.MS/K.ME;
+ const viewV=mode==='sys'&&cur===v;universe.splice(universe.indexOf(v),1);
+ log(b,'the black hole '+st.name+' pulled in and swallowed the star '+v.star.name+' ('+f(vm,2)+' M☉, '+f(d,1)+' ly away) together with '+np+' planet(s); mass now '+f(st.mass,2)+' M☉');
+ if(viewV){sel=null;buildMap()}
+ else if(mode==='map'){const mm=pick.find(o=>o.userData.sys===b);if(mm)flash(null,40,0xff9a40,3,mm);rebuild='map'}
+ else{fillList();if(cur===b)flash(new THREE.Vector3(),40,0xff9a40,2)}}
+function killOrbit(m){const l=m&&m.userData&&m.userData.orbit;if(l){world.remove(l);m.userData.orbit=null}}
+function swallow(s){const st=s.star,usePl=s.planets.length&&(!s.ast.length||evR()<s.planets.length/(s.planets.length+s.ast.length)),arr=usePl?s.planets:s.ast;
+ const o=arr.splice(Math.floor(evR()*arr.length),1)[0];if(!o)return;
+ const mkg=o.kind==='planet'?o.mass*K.ME:o.mass,bh=st.remnant==='black hole';st.mass+=mkg/K.MS;st.accreted=(st.accreted||0)+mkg/K.ME;st.swallowed=(st.swallowed||0)+1;
+ log(s,o.name+(bh?' was swallowed by the black hole':' was torn apart and accreted by the neutron star')+' (+'+f(mkg/K.ME,4)+' M⊕)');
+ if(mode==='sys'&&cur===s){const mv=movers.find(m=>m.o===o);if(mv){const p=mv.m.position;mv.R=Math.hypot(p.x,p.z)||5;mv.a=Math.atan2(p.z,p.x);mv.k=null;killOrbit(mv.m);if(mv.tail)mv.tail.visible=false;mv.fall={R0:mv.R,v:Math.max(.8,mv.R/4)}}}
+ else ping(s,22,0xff9a40)}
+function stepSim(dy){universe.forEach(s=>{const st=s.star;
+  s.planets.forEach(p=>{if(p.heat>0){p.heat*=Math.exp(-dy/2e7);if(p.heat<20)p.heat=0;p.teq=p.teq0+p.heat;if(p.molten&&p.heat<400){p.molten=false;p.type=classify(p.radius,p.teq,()=>1);p.note='';retex(s,p)}}});
+  if(!st.remnant&&s.planets.length){const n=Math.min(3,pois((s.belt?1.5e-7:1.5e-8)*dy));for(let i=0;i<n;i++)impact(s)}
+  if(st.remnant==='black hole'||st.remnant==='neutron star'){const nb=s.planets.length+s.ast.length;if(nb){const n=Math.min(2,pois(3e-8*nb*dy));for(let i=0;i<n;i++)swallow(s)}}
+  {const n=Math.min(2,pois(6e-10*dy));for(let i=0;i<n;i++)interloper(s)}
+  if(!st.remnant&&st.life&&st.age0+sim>=st.life){if(st.mass>=8)supernova(s);else if(st.mass>=.8)wdeath(s)}
+  if(s.nebula&&!s.nebula.formed&&sim>=s.nebula.t0+s.nebula.delay)newStar(s)});bhPull(dy)}
+function stepFx(dt){const done=[];fx.forEach(e=>{e.t+=e.sim?(playing?dt*Math.max(curSpeed(),e.dur/12):0):dt;const p=Math.min(1,e.t/e.dur);
+  if(e.kind==='flash'){e.sp.scale.setScalar(e.size*(1+p*2));e.sp.material.opacity=1-p}
+  else if(e.kind==='proj'){const t=e.mesh.position,h=Math.hypot(t.x,t.z)||1,d=Math.min(30,Math.max(8,e.from.length()-h))*Math.pow(1-p,1.5);e.pr.position.set(t.x+(t.x-t.z*.6)/h*d,t.y+e.from.y*(1-p)*.3,t.z+(t.z+t.x*.6)/h*d)}
+  else if(e.kind==='fly'){e.pr.position.lerpVectors(e.from,e.to,p)}
+  else{const r=Math.max(.01,p*e.maxR);e.sh.scale.setScalar(r);e.sh.material.opacity=.5*(1-p);movers.forEach(o=>{if(o.o&&o.o.doom&&o.R<=r){o.m.visible=false;killOrbit(o.m)}})}
+  if(p>=1){done.push(e);const ob=e.sp||e.sh||e.pr;if(ob.parent)ob.parent.remove(ob);if(e.kind==='shell'&&!e.map)rebuild=cur;if(e.done)e.done()}});
+ if(done.length)fx=fx.filter(e=>!done.includes(e));
+ if(rebuild){const s=rebuild;rebuild=null;if(s==='map'){if(mode==='map'){const d=cs.dist,g=cs.goal;buildMap();cs.dist=d;cs.goal=g}}else if(mode==='sys'&&cur===s)buildSystem(s)}}
+/* ---------- procedural textures ---------- */
+const userTex={};
+function paintScar(cx,sc,W,Hh){const y=(.5-sc.lat/Math.PI)*Hh,r=sc.r;for(const dx of[0,-W,W]){const x=sc.lon/6.2832*W+dx;
+  const g=cx.createRadialGradient(x,y,0,x,y,r*2);g.addColorStop(0,'rgba(20,12,10,.9)');g.addColorStop(.45,'rgba(45,28,22,.6)');g.addColorStop(1,'rgba(225,205,185,0)');cx.fillStyle=g;cx.fillRect(x-r*2,y-r*2,r*4,r*4)}}
+function makeTex(type,seed,scars){
+ const W=256,Hh=128,cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const cx=cv.getContext('2d'),im=cx.createImageData(W,Hh);
+ for(let y=0;y<Hh;y++){const lat=(.5-(y+.5)/Hh)*Math.PI,cl=Math.cos(lat),sl=Math.sin(lat);
+  for(let x=0;x<W;x++){const lon=(x+.5)/W*6.2832,X=cl*Math.cos(lon)*2.2,Y=sl*2.2,Z=cl*Math.sin(lon)*2.2;let c;
+   if(type==='gas'||type==='hotgas'||type==='neptune'){const w=fbm(X*1.5,Y*.6,Z*1.5,seed,4);
+    const t=type==='neptune'?.5+.5*Math.sin(lat*7+w*2.5):.5+.5*Math.sin(lat*14+w*4.5);c=ramp(t,PAL[type])}
+   else if(type==='earth'){const e=fbm(X*.9,Y*.9,Z*.9,seed,5);if(Math.abs(lat)>1.3+(fbm(X*3,Y*3,Z*3,seed+9,2)-.5)*.3)c=[242,246,250];else if(e<.52)c=ramp(e/.52,[[8,28,80],[18,64,138],[40,108,176]]);else c=ramp((e-.52)*2.4,[[58,118,62],[110,128,72],[150,130,100],[236,236,238]])}
+   else if(type==='ocean'){const e=fbm(X,Y,Z,seed,5);
+    if(Math.abs(lat)>1.25+ (fbm(X*3,Y*3,Z*3,seed+9,2)-.5)*.3)c=[240,246,252];
+    else c=ramp(e,[[8,24,70],[16,60,130],[40,110,175],[70,140,195]])}
+   else if(type==='lava'){const e=fbm(X*1.4,Y*1.4,Z*1.4,seed,5),rg=1-Math.abs(e-.5)*5;c=ramp(Math.max(0,rg),PAL.lava)}
+   else if(type==='asteroid'||type==='comet'){c=ramp(fbm(X*2,Y*2,Z*2,seed,4),[[60,56,52],[110,100,92],[150,140,128]])}
+   else{c=ramp(fbm(X,Y,Z,seed,5),PAL[type]||PAL.rocky)}
+   const q=(y*W+x)*4;im.data[q]=c[0];im.data[q+1]=c[1];im.data[q+2]=c[2];im.data[q+3]=255}}
+ cx.putImageData(im,0,0);(scars||[]).forEach(sc=>paintScar(cx,sc,W,Hh));const t=new THREE.CanvasTexture(cv);return t}
+function glowTex(){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);
+ r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.45)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv)}
+const GLOW=glowTex();
+function asteroidMesh(seed,tex){const g=new THREE.IcosahedronGeometry(1,3),p=g.attributes.position,v=new THREE.Vector3();
+ for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();const n=fbm(v.x*1.6+5,v.y*1.6,v.z*1.6,seed,3);v.multiplyScalar(.6+.8*n);p.setXYZ(i,v.x,v.y,v.z)}
+ g.computeVertexNormals();const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xffffff,map:tex,flatShading:true,roughness:1}));m.scale.set(1.3,.9,1);return m}
+/* ---------- scene ---------- */
+const cv=$('c'),rd=new THREE.WebGLRenderer({canvas:cv,antialias:true});rd.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(55,1,.1,3000);
+const world=new THREE.Group();scene.add(world);
+scene.add(new THREE.AmbientLight(0xffffff,.4));
+(function(){const p=[],R=mb(7);for(let i=0;i<1800;i++){const a=R()*6.283,b=Math.acos(2*R()-1),d=1200;p.push(d*Math.sin(b)*Math.cos(a),d*Math.cos(b),d*Math.sin(b)*Math.sin(a))}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:2,color:0x9fb0d0,sizeAttenuation:false,fog:false})))})();
+let universe=[],mode='map',cur=null,sel=null,pick=[],movers=[],tick=0;
+const cs={yaw:.6,pitch:.5,dist:90,goal:90,far:90},tgt=new THREE.Vector3(),ZERO=new THREE.Vector3(),lv=new THREE.Vector3();let fcs=null,fcsT=0;
+function resize(){const w=innerWidth,h=innerHeight;rd.setSize(w,h,false);cam.aspect=w/h;fitView()}addEventListener('resize',resize);resize();
+function clearWorld(){while(world.children.length){const o=world.children.pop();o.traverse&&o.traverse(x=>{x.geometry&&x.geometry.dispose&&x.geometry.dispose()})}pick=[];movers=[];fx=[];beltPts=null;clearLabels()}
+function applyUserTex(mesh,type){const L=userTex[type],ob=mesh.userData&&mesh.userData.obj,t=L&&L.length?L[((ob&&ob.seed!=null?ob.seed:hs(ob?ob.name:type))>>>0)%L.length]:null;if(!mesh.material)return;
+ if(type==='star'){mesh.material.map=t||null}else mesh.material.map=t||mesh.userData.proc;mesh.material.needsUpdate=true}
+function buildMap(){mode='map';clearWorld();cur=null;sel=null;$('back').hidden=true;$('enter').hidden=true;
+ const maxLy=Math.max(...universe.map(s=>s.ly));
+ const you=new THREE.Mesh(new THREE.SphereGeometry(.7,16,16),new THREE.MeshBasicMaterial({color:0x66ccff}));if(!universe.some(s=>s.ly===0))world.add(you);
+ universe.forEach(s=>{const rr=s.ly===0?0:8+52*Math.sqrt(s.ly/maxLy),c=bb(s.star.teff),sz=.5+.55*Math.pow(s.star.radius,.4);
+  const m=new THREE.Mesh(new THREE.SphereGeometry(sz,16,16),new THREE.MeshBasicMaterial({color:c}));m.position.set(s.dir[0]*rr,s.dir[1]*rr,s.dir[2]*rr);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:c,blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.setScalar(sz*4.5);m.add(sp);
+  m.userData={sys:s,h:Math.hypot(m.position.x,m.position.z),ang:Math.atan2(m.position.z,m.position.x),y:m.position.y};world.add(m);pick.push(m)});
+ universe.forEach(s=>{const m=pick.find(o=>o.userData.sys===s);if(s.nebula&&!s.nebula.formed)nebMap(s);if(m){addLabel(m,s.name,m.geometry.parameters.radius+1);labs[labs.length-1].lod=true}});fillList();cs.dist=cs.goal=95;fcs=null;tgt.set(0,0,0);$('whole').hidden=true;info('Universe map',[['Systems',universe.length],['You are at',universe.some(s=>s.ly===0)?'the Solar System (centre)':'the centre (blue dot)'],['Tip','Click a star'],['Time','Systems drift over millions of years: use 1 million+ years per second to see the map move']]);cardOn=false;showCard()}
+function orbR(a,sv){return sv+4+10*Math.pow(a,.42)}
+const psz=p=>.8+.4*Math.sqrt(p.radius);
+function orbMap(s,sv){const pts=[[0,sv+3]];let pr=sv+3,ps=0;
+ [...s.planets].sort((x,y)=>x.a-y.a).forEach(p=>{const z=psz(p),R=Math.max(orbR(p.a,sv),pr+ps+z+1.6);pts.push([p.a,R]);pr=R;ps=z});
+ const last=pts[pts.length-1];
+ return a=>{for(let i=1;i<pts.length;i++){if(a<=pts[i][0]){const q=pts[i-1],n=pts[i];return q[1]+(n[1]-q[1])*(a-q[0])/((n[0]-q[0])||1)}}return last[1]+9*Math.log10(1+(a-last[0])/Math.max(.05,last[0]))}}
+function buildSystem(s){mode='sys';clearWorld();cur=s;$('back').hidden=false;$('enter').hidden=true;
+ const st=s.star,dead=!!st.remnant,bh=st.remnant==='black hole',sv=dead?(bh?1.4:st.remnant==='white dwarf'?.6:.5):1.5+1.6*Math.pow(st.radius,.4),col=dead?new THREE.Color(bh?0x000000:st.remnant==='white dwarf'?0xf0f6ff:0xbfd8ff):bb(st.teff);
+ const sm=new THREE.Mesh(new THREE.SphereGeometry(sv,32,24),new THREE.MeshBasicMaterial({color:col}));sm.userData={obj:st,type:'star',vis:sv};applyUserTex(sm,'star');
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:col,blending:THREE.AdditiveBlending,depthWrite:false}));sp.scale.setScalar(sv*5);sm.add(sp);
+ world.add(sm);pick.push(sm);addLabel(sm,st.name,sv+.5);if(bh){const dk=new THREE.Mesh(new THREE.RingGeometry(sv*1.4,sv*2.6,64),new THREE.MeshBasicMaterial({color:0xff9a40,side:THREE.DoubleSide,transparent:true,opacity:.6}));dk.rotation.x=1.2;sm.add(dk)}world.add(new THREE.PointLight(dead?0x6688bb:col,dead?1.8:2.4,0,0));
+ let far=sv+10;const OM=orbMap(s,sv),tint=dead?new THREE.Color(1,1,1):new THREE.Color(1,1,1).lerp(col,.5);
+ if(!dead){const[hi,ho]=hz(st),hr=new THREE.Mesh(new THREE.RingGeometry(OM(hi),OM(ho),96),new THREE.MeshBasicMaterial({color:0x40d0a0,transparent:true,opacity:.13,side:THREE.DoubleSide,depthWrite:false}));hr.rotation.x=-Math.PI/2;world.add(hr)}
+ const ring=R=>{const p=[];for(let i=0;i<=128;i++){const a=i/128*6.2832;p.push(Math.cos(a)*R,0,Math.sin(a)*R)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));return new THREE.Line(g,new THREE.LineBasicMaterial({color:0x7088b8,transparent:true,opacity:.9}))};
+ s.planets.forEach(p=>{const R=OM(p.a),sz=psz(p);far=Math.max(far,R);const rl=ring(R);world.add(rl);
+  const tx=makeTex(p.type,p.seed,p.scars),m=new THREE.Mesh(new THREE.SphereGeometry(sz,32,24),new THREE.MeshStandardMaterial({color:tint,roughness:.9}));
+  m.userData={obj:p,type:p.type,proc:tx,orbit:rl};applyUserTex(m,p.type);
+  const hl=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:tint,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.4}));hl.scale.setScalar(sz*4.8);m.add(hl);m.userData.hl=hl;m.userData.hb=sz*4.8;addLabel(m,p.name,sz+.4);
+  if(p.radius>=8||p.type==='neptune'){const at=new THREE.Mesh(new THREE.SphereGeometry(sz*1.04,24,18),new THREE.MeshBasicMaterial({color:p.type==='neptune'?0x5a8cff:0xf0d8b0,transparent:true,opacity:.12,side:THREE.BackSide}));m.add(at)}
+  if(p.rings!==undefined?p.rings:(p.radius>=8&&p.a>1&&p.radius>9.5)){const rg=new THREE.Mesh(new THREE.RingGeometry(sz*1.5,sz*2.4,64),new THREE.MeshBasicMaterial({color:0xcdbb9a,side:THREE.DoubleSide,transparent:true,opacity:.55}));rg.rotation.x=1.3;m.add(rg)}
+  world.add(m);pick.push(m);movers.push({m,R,w:.9/Math.pow(1+p.a*3,1.5),a:p.a0,spin:.3+.4*(p.seed%5)/5,o:p})});
+ if(s.belt){const R=OM(s.belt.a),pts=[],rr=mb(s.planets.length+9);far=Math.max(far,R);
+  for(let i=0;i<1600;i++){const a=rr()*6.283,d=R+(rr()-.5)*3.2;pts.push(Math.cos(a)*d,(rr()-.5)*.8,Math.sin(a)*d)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+  beltPts=new THREE.Points(g,new THREE.PointsMaterial({size:.14,color:0xa89a88}));world.add(beltPts);beltPts.userData.P=365.25*Math.sqrt(s.belt.a*s.belt.a*s.belt.a/st.mass);
+  s.ast.filter(a=>!a.comet).forEach(a=>{const tx=makeTex('asteroid',a.seed),m=asteroidMesh(a.seed,tx),sz=.6+.2*Math.log10(a.diam);m.scale.multiplyScalar(sz);
+   m.userData={obj:a,type:'asteroid',proc:tx};applyUserTex(m,'asteroid');addLabel(m,a.name,sz+.5);world.add(m);pick.push(m);
+   movers.push({m,R:R+(a.a-s.belt.a)*3,w:.9/Math.pow(1+s.belt.a*3,1.5),a:a.a0,spin:.8,o:a})})}
+ s.ast.filter(a=>a.comet).forEach(c=>{const tx=makeTex('comet',c.seed),m=asteroidMesh(c.seed,tx),sz=.6+.2*Math.log10(c.diam+1);m.scale.multiplyScalar(sz);
+  m.userData={obj:c,type:'comet',proc:tx};applyUserTex(m,'comet');
+  const coma=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color:0xbfe6ff,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,opacity:.55}));coma.scale.setScalar(3.2);m.add(coma);
+  const tail=new THREE.Group(),mkc=(col,gain,rz)=>{const g=new THREE.ConeGeometry(.5,1,16,1,true);g.translate(0,-.5,0);const ps=g.attributes.position,cl=new Float32Array(ps.count*3),c0=new THREE.Color(col);for(let i=0;i<ps.count;i++){const t=Math.min(1,Math.max(0,-ps.getY(i))),k=Math.pow(1-t,1.6)*gain;cl[i*3]=c0.r*k;cl[i*3+1]=c0.g*k;cl[i*3+2]=c0.b*k}g.setAttribute('color',new THREE.BufferAttribute(cl,3));const t=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));t.rotation.z=rz;return t};
+  tail.add(mkc(0x8fd0ff,.7,0));tail.add(mkc(0xfff0c8,.55,.32));world.add(tail);
+  const e=c.e,w=c.w,si=Math.sin(c.inc),ci=Math.cos(c.inc),pts=[];
+  for(let i=0;i<=200;i++){const nu=i/200*6.2832,r=c.a*(1-e*e)/(1+e*Math.cos(nu)),Rr=OM(r),th=nu+w;pts.push(Math.cos(th)*Rr,Math.sin(th)*Rr*si,Math.sin(th)*Rr*ci)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const ol=new THREE.Line(g,new THREE.LineBasicMaterial({color:0x6fb0e0,transparent:true,opacity:.45}));world.add(ol);m.userData.orbit=ol;
+  world.add(m);pick.push(m);addLabel(m,c.name,sz+.6);movers.push({m,R:0,a:c.a0,spin:.8,o:c,k:{e,a:c.a,w,si,ci,map:OM},tail})});
+ cs.far=far*1.9;cs.dist=cs.goal=cs.far;fcs=null;tgt.set(0,0,0);$('whole').hidden=true;selObj=st;info(st.name,starRows(st));cardOn=false;showCard();$('enter').hidden=true}
+/* ---------- info panel ---------- */
+const f=(v,d=3)=>v>=1e5||(v<1e-3&&v>0)?v.toExponential(2):(+v.toFixed(d)).toString();
+function hz(st){const L=st.lum;return[Math.sqrt(L/1.1),Math.sqrt(L/.53)]}
+function habit(p,st){if(st.remnant)return 'none: the star is a '+st.remnant;if(st.life<5e8)return 'unlikely: the star lives only '+fmtT(st.life);const[i,o]=hz(st),zone=f(i,2)+'–'+f(o,2)+' AU';
+ if(p.radius>=3.5)return 'unlikely: giant planet, no solid surface';if(p.radius<.5)return 'unlikely: too small to hold an atmosphere';
+ if(p.a<i)return 'too hot: inside the habitable zone ('+zone+')';if(p.a>o)return 'too cold: outside the habitable zone ('+zone+')';
+ return 'in the habitable zone ('+zone+'): liquid water possible, life unknown'}
+function dist(ly){if(!ly)return [];return [['Distance',f(ly,1)+' ly = '+f(ly/K.PC_LY,2)+' pc'],['',f(ly*K.LY_AU,0)+' AU']]}
+function starRows(s){const x=universe.find(y=>y.star===s),r=starRows0(s);return x&&x.name!==s.name?[['System',x.name],...r]:r}
+function starRows0(s){if(s.remnant==='white dwarf')return [['Type','white dwarf (left by a red giant)'],['Mass',f(s.mass,3)+' M☉'],['Radius',f(s.radius,4)+' R☉ (about Earth-sized)'],['Collisions in system',(universe.find(x=>x.star===s)||{}).hits||0],['Became a white dwarf',fmtT(s.diedAt)+' sim time'],...dist(s.ly)];
+ if(s.remnant)return [['Type',s.remnant+' (supernova remnant)'],['Mass',f(s.mass,6)+' M☉'],[s.remnant==='black hole'?'Event horizon radius':'Radius',s.remnant==='black hole'?f(2.953*s.mass,2)+' km':'about 12 km'],['Swallowed so far',(s.swallowed||0)+((s.swallowed||0)===1?' body':' bodies')+' · '+f(s.accreted||0,3)+' M⊕'],['Stars pulled in',s.starsEaten||0],['Exploded at',fmtT(s.diedAt)+' sim time'],...dist(s.ly)];
+ return [['Type',(s.spec?s.spec+' · ':'')+'star ('+s.teff.toFixed(0)+' K)'],['Mass',f(s.mass)+' M☉'],['Radius',f(s.radius)+' R☉'],['Luminosity',f(s.lum)+' L☉ est.'],['Age',fmtT(s.age0+sim)],['Lifetime est.',fmtT(s.life)+(s.mass>=8?' → supernova':s.mass>=.8?' → red giant, white dwarf':'')],...(s.bornFrom?[['Born from','the nebula of '+s.bornFrom]]:[]),(()=>{const[i,o]=hz(s);return['Habitable zone',f(i,2)+'–'+f(o,2)+' AU']})(),['Collisions in system',(universe.find(x=>x.star===s)||{}).hits||0],['Interstellar visitors',((universe.find(x=>x.star===s)||{}).flybys||0)+' passed · '+((universe.find(x=>x.star===s)||{}).captured||0)+' captured'],...dist(s.ly)]}
+function info(title,rows){const h='<b>'+title+'</b><table>'+rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('')+'</table>';$('info').innerHTML=h;$('cbody').innerHTML=h;
+ if(!quietInfo){cardOn=true;showCard();if(!$('ui').classList.contains('min')){try{$('info').scrollIntoView({block:'nearest'})}catch(e){}}}}
+function showCard(){const on=cardOn&&$('ui').classList.contains('min');$('card').style.display=on?'block':'none';$('center').hidden=!(mode==='map'&&sel);fitView()}
+function lapRow(o){const c=curSpeed();if(!c)return [['On-screen lap','paused']];const t=o.P/365.25/c;return [['On-screen lap',t<1/1.5?fmtDur(1/1.5)+' (capped: real orbit is faster)':fmtDur(t*1)]]}
+function placeToast(e){const c=$('card');e.style.bottom=c.style.display==='block'?(c.offsetHeight+24)+'px':''}
+function showObj(o){selObj=o;
+ if(o.kind==='star')return info(o.name,starRows(o));
+ if(o.kind==='planet')return info(o.name,[['Type',(o.type==='earth'?'ocean and land':o.type)+' planet'],['Radius',f(o.radius,2)+' R⊕ = '+f(o.radius*K.RE/K.RJ,3)+' R♃'],
+  ['Mass est.',f(o.mass,2)+' M⊕ = '+f(o.mass*K.ME/K.MJ,4)+' M♃'],['Orbit',f(o.a)+' AU'],['Period',o.P>700?f(o.P/365.25,2)+' yr':o.P>=2?f(o.P,1)+' days':f(o.P*24,1)+' hours'],...lapRow(o),['Equilibrium temp.',f(o.teq,0)+' K'],['Collisions',o.hits||0],['Habitability',habit(o,cur.star)],...(o.src?[['Data',o.src]]:[]),...(o.note?[['Status',o.note]]:[]),...dist(o.ly)]);
+ {const cm=o.comet,mv=movers.find(x=>x.o===o);info(o.name,[['Type',cm?'comet':'asteroid'],['Diameter est.',f(o.diam,1)+' km'],['Mass est.',f(o.mass)+' kg'],['',f(o.mass/K.ME)+' M⊕ = '+f(o.mass/K.MS)+' M☉'],['Orbit',f(o.a)+' AU'+(cm?' · eccentricity '+f(o.e,2):'')],
+  ...(cm?[['Closest to star',f(o.a*(1-o.e),2)+' AU'],['Farthest',f(o.a*(1+o.e),1)+' AU'],...(mv&&mv.r?[['Now',f(mv.r,2)+' AU from star']]:[])]:[]),['Period',f(o.P/365.25,2)+' yr'],...lapRow(o),...dist(o.ly)])}}
+/* ---------- input ---------- */
+let dn=null,moved=0,pinch=null;const ptrs=new Map();
+cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,g:cs.goal};dn=null;moved=99}else{dn={x:e.clientX,y:e.clientY};moved=0}cv.setPointerCapture(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1;cs.goal=Math.max(1.5,Math.min(900,pinch.g*pinch.d/d));return}if(!dn)return;const dx=e.clientX-dn.x,dy=e.clientY-dn.y;moved+=Math.abs(dx)+Math.abs(dy);dn={x:e.clientX,y:e.clientY};cs.yaw-=dx*.006;cs.pitch=Math.max(-1.45,Math.min(1.45,cs.pitch+dy*.006))});
+const endP=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};cv.addEventListener('pointercancel',e=>{endP(e);dn=null});
+cv.addEventListener('pointerup',e=>{endP(e);const was=dn;dn=null;if(!was||moved>5)return;
+ const r=cv.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(v,cam);
+ let h=rc.intersectObjects(pick,false)[0];if(!h){let best=null,bd=28;pick.forEach(m=>{lv.copy(m.position).project(cam);if(lv.z>1||lv.z<-1)return;const d=Math.hypot((lv.x*.5+.5)*innerWidth-e.clientX,(-lv.y*.5+.5)*innerHeight-e.clientY);if(d<bd){bd=d;best=m}});if(!best){if(mode==='sys'&&fcs){fcs=null;cs.goal=cs.far;$('whole').hidden=true}return}h={object:best}}const u=h.object.userData;
+ if(mode==='map'){sel=u.sys;info(sel.name,starRows(sel.star).concat([['Planets',sel.planets.length],['Asteroid belt',sel.belt?'yes':'no']]));$('enter').hidden=false}
+ else{const o=u.obj;showObj(o);if(o.kind==='star'){fcs=null;cs.goal=cs.far;$('whole').hidden=true}else{fcs=h.object;fcsT=.7;const gp=h.object.geometry.parameters;cs.goal=Math.max(2.2,((gp&&gp.radius)||1)*h.object.scale.x*4.5);$('whole').hidden=false}}});
+cv.addEventListener('wheel',e=>{e.preventDefault();cs.goal=Math.max(1.5,Math.min(900,cs.goal*Math.exp(e.deltaY*.001)))},{passive:false});
+$('cx').onclick=()=>{cardOn=false;showCard()};
+$('zi').onclick=()=>{cs.goal=Math.max(1.5,cs.goal/1.5)};$('zo').onclick=()=>{cs.goal=Math.min(900,cs.goal*1.5)};
+$('zw').onclick=()=>{if(mode==='sys'){fcs=null;cs.goal=cs.far;$('whole').hidden=true}else cs.goal=95};$('center').onclick=()=>$('enter').click();
+$('gen').onclick=()=>{const t=$('tpl').value,sd=$('seed').value||'0';
+ if(t==='random')universe=genUniverse(sd);else{evR=mb(hs(sd+'-ev'));sim=0;events=[];universe=[solarSystem()].concat(t==='real'?(window.CATALOG||[]).map(sysFromCat):[])}
+ renderLog();$('toast').style.opacity=0;buildMap();if(t==='solar'){sel=universe[0];buildSystem(universe[0]);if(innerWidth<700)setMin(true)}};
+$('tpl').onchange=()=>{$('seed').disabled=$('tpl').value!=='random'};
+$('whole').onclick=()=>{fcs=null;cs.goal=cs.far;$('whole').hidden=true;if(cur)showObj(cur.star)};
+$('pp').onclick=()=>{playing=!playing;$('pp').textContent=playing?'⏸':'▶'};
+$('sp').onchange=()=>{autoMode=$('sp').value==='auto';if(!autoMode)speed=+$('sp').value};
+$('log').onclick=e=>{const d=e.target.closest('[data-i]');if(!d)return;const ev=events[+d.dataset.i];if(ev&&ev.s){sel=ev.s;buildSystem(ev.s);if(innerWidth<700)setMin(true)}};
+$('enter').onclick=()=>{if(sel){buildSystem(sel);if(innerWidth<700)setMin(true)}};
+$('back').onclick=buildMap;
+$('vt').innerHTML=TYPES.map(t=>'<option>'+t+'</option>').join('');
+/* texture loader with safety limits: caps on count and size, downscaling, one-at-a-time decoding, duplicate skipping */
+const LIM={batch:30,perType:16,total:60,bytes:12e6};
+const texKeys=new Set(),texTotal=()=>Object.values(userTex).reduce((n,l)=>n+l.length,0),pause=ms=>new Promise(r=>setTimeout(r,ms));
+function loadTex(f,maxW){return new Promise(res=>{const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{try{let w=Math.min(maxW,Math.max(64,1<<Math.floor(Math.log2(im.naturalWidth||64)))),h=Math.max(32,w>>1);const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);const t=new THREE.Texture(cv);t.needsUpdate=true;res(t)}catch(err){res(null)}URL.revokeObjectURL(url);im.src=''};
+ im.onerror=()=>{URL.revokeObjectURL(url);res(null)};im.src=url;setTimeout(()=>{if(!im.complete){URL.revokeObjectURL(url);res(null)}},15000)})}
+let loading=false;
+$('vf').onchange=async e=>{let files=[...e.target.files];e.target.value='';if(!files.length)return;
+ if(loading){toast('Still loading the previous images. Please wait.');return}
+ loading=true;const skipped=[],types=[...$('vt').options].map(o=>o.value),sel0=$('vt').value,hit=new Set();let n=0;
+ try{files=files.filter(f=>{if(!/^image\//.test(f.type)){skipped.push(f.name+' (not an image)');return false}if(f.size>LIM.bytes){skipped.push(f.name+' (over 12 MB)');return false}return true}).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ if(files.length>LIM.batch){skipped.push((files.length-LIM.batch)+' file(s) beyond the '+LIM.batch+'-per-batch limit');files=files.slice(0,LIM.batch)}
+ const maxW=files.length+texTotal()>10?1024:2048;
+ for(let i=0;i<files.length;i++){const f=files[i],nm=f.name.toLowerCase(),ty=types.filter(t=>nm.includes(t.toLowerCase())).sort((a,b)=>b.length-a.length)[0]||sel0,key=ty+'|'+f.name+'|'+f.size+'|'+f.lastModified;
+  if(texKeys.has(key)){skipped.push(f.name+' (already loaded)');continue}
+  if((userTex[ty]||[]).length>=LIM.perType){skipped.push(f.name+' ('+ty+' already has '+LIM.perType+')');continue}
+  if(texTotal()>=LIM.total){skipped.push(f.name+' (total limit of '+LIM.total+' reached)');continue}
+  if(files.length>3)toast('Loading image '+(i+1)+' of '+files.length+'…');
+  const t=await loadTex(f,maxW);if(!t){skipped.push(f.name+' (could not be read)');continue}
+  texKeys.add(key);(userTex[ty]=userTex[ty]||[]).push(t);hit.add(ty);n++;await pause(25)}
+ world.children.forEach(o=>{if(o.userData&&o.userData.type&&hit.has(o.userData.type))applyUserTex(o,o.userData.type)})}
+ finally{loading=false}
+ toast((n?n+' image'+(n===1?'':'s')+' loaded for '+[...hit].join(', '):'No images loaded')+(skipped.length?' · skipped '+skipped.length+': '+skipped.slice(0,3).join('; ')+(skipped.length>3?'…':''):''))};
+$('vc').onclick=()=>{const ty=$('vt').value;(userTex[ty]||[]).forEach(t=>t.dispose());delete userTex[ty];[...texKeys].forEach(k=>{if(k.startsWith(ty+'|'))texKeys.delete(k)});world.children.forEach(o=>{if(o.userData&&o.userData.type===ty)applyUserTex(o,ty)})};
+/* ---------- comet orbits ---------- */
+const lv2=new THREE.Vector3(),NEGY=new THREE.Vector3(0,-1,0);
+function kep(M,e){let E=M%6.283185307;if(E<0)E+=6.283185307;let x=e<.8?E:Math.PI;for(let i=0;i<40;i++){x-=(x-e*Math.sin(x)-E)/(1-e*Math.cos(x))}return x}
+function cometPos(o){const k=o.k,E=kep(o.a,k.e),nu=2*Math.atan2(Math.sqrt(1+k.e)*Math.sin(E/2),Math.sqrt(1-k.e)*Math.cos(E/2)),r=k.a*(1-k.e*Math.cos(E)),R=k.map(r),th=nu+k.w,p=o.m.position;
+ p.set(Math.cos(th)*R,Math.sin(th)*R*k.si,Math.sin(th)*R*k.ci);o.r=r;
+ const st=cur&&cur.star,act=st&&!st.remnant?Math.max(0,1-r/(3.5*Math.sqrt(st.lum))):0,len=act*10;o.tail.visible=len>.15;
+ if(o.tail.visible){o.tail.position.copy(p);lv2.copy(p).normalize();o.tail.quaternion.setFromUnitVectors(NEGY,lv2);o.tail.scale.set(len*.22,len,len*.22)}}
+/* ---------- templates, labels, list ---------- */
+function solarSystem(){const s={name:'Solar System',ly:0,dir:[0,1,0],planets:[],ast:[],belt:{a:2.77},real:true,hits:0,pos:[0,0,0]},R=mb(hs('sol'));
+ s.star={kind:'star',name:'Sun',mass:1,radius:1,teff:5772,lum:1,ly:0,type:'star',spec:'G2V',life:1e10,age0:4.6e9};
+ [['Mercury',.383,.0553,87.97,.387,440,'rocky'],['Venus',.949,.815,224.7,.723,230,'desert'],['Earth',1,1,365.25,1,255,'earth'],['Mars',.532,.107,687,1.524,210,'desert'],
+  ['Jupiter',10.97,317.8,4332.6,5.203,110,'gas',false],['Saturn',9.14,95.16,10759,9.537,81,'gas',true],['Uranus',3.98,14.54,30688,19.19,59,'neptune',false],['Neptune',3.86,17.15,60182,30.07,46,'neptune',false],
+  ['Pluto (dwarf planet)',.186,.0022,90560,39.48,44,'frozen']].forEach(([n,r,m,P,a,t,ty,rg])=>{const p={kind:'planet',name:n,a,teq:t,teq0:t,radius:r,mass:m,P,type:ty,ly:0,a0:R()*6.283,seed:Math.floor(R()*1e6),heat:0,scars:[],hits:0,src:'standard reference values'};if(rg!==undefined)p.rings=rg;s.planets.push(p)});
+ [['Ceres',939,9.38e20,2.77],['Vesta',525,2.59e20,2.36],['Pallas',513,2.04e20,2.77],['Hygiea',434,8.67e19,3.14]].forEach(([n,d,m,a])=>s.ast.push({kind:'asteroid',name:n,diam:d,radius:d/2,mass:m,a,P:365.25*Math.pow(a,1.5),type:'asteroid',ly:0,a0:R()*6.283,seed:Math.floor(R()*1e6)}));
+ [['1P/Halley',11,17.83,.967,.31,3.34],['C/1995 O1 (Hale-Bopp)',60,186,.995,.5,.07],['67P/Churyumov-Gerasimenko',4,3.46,.64,.12,4.98],['2P/Encke',4.8,2.22,.85,.2,5.9]].forEach(([n,d,a,e,inc,M])=>s.ast.push({kind:'asteroid',comet:true,name:n,diam:d,radius:d/2,mass:500*4/3*Math.PI*Math.pow(d*500,3),a,e,inc,w:R()*6.283,P:365.25*Math.pow(a,1.5),type:'comet',ly:0,a0:M,seed:Math.floor(R()*1e6)}));
+ return s}
+function sysFromCat(c){const[host,ly,ra,dec,m,r,T,spec,pls]=c,L=r*r*Math.pow(T/5772,4),rr=ra*Math.PI/180,dd=dec*Math.PI/180,R=mb(hs(host));
+ const dir=[Math.cos(dd)*Math.cos(rr),Math.sin(dd),Math.cos(dd)*Math.sin(rr)],s={name:host,ly,dir,planets:[],ast:[],belt:null,real:true,hits:0,pos:dir.map(v=>v*ly)},life=lifetime(m);
+ s.star={kind:'star',name:host,mass:m,radius:r,teff:T,lum:L,ly,type:'star',spec,life,age0:Math.min(R()*.5*life,(1+R()*8)*1e9)};
+ pls.forEach(([n,rad,ms,P,a,teq,est])=>{const t=teq||Math.round(255*Math.pow(L,.25)/Math.sqrt(a));
+  s.planets.push({kind:'planet',name:n,a,teq:t,teq0:t,radius:rad,mass:ms,P,type:classify(rad,t,()=>1),ly,a0:R()*6.283,seed:Math.floor(R()*1e6),heat:0,scars:[],hits:0,src:est?'NASA Exoplanet Archive (size or mass partly estimated)':'NASA Exoplanet Archive'})});
+ return s}
+const labs=[];
+function addLabel(m,t,off){const e=document.createElement('span');e.textContent=t;$('labels').appendChild(e);labs.push({e,m,off})}
+function dropLabel(m){const i=labs.findIndex(l=>l.m===m);if(i>=0){const e=labs[i].e;e.parentNode&&e.parentNode.removeChild(e);labs.splice(i,1)}}
+function clearLabels(){$('labels').textContent='';labs.length=0}
+function fillList(){const L=$('slist');L.textContent='';[...universe].sort((a,b)=>a.ly-b.ly).slice(0,200).forEach(s=>{const d=document.createElement('div'),a=document.createElement('span'),b=document.createElement('span');
+ a.textContent=s.name;b.textContent=(s.ly===0?'home':f(s.ly,1)+' ly')+' · '+s.planets.length+' pl';d.append(a,b);d.onclick=()=>{sel=s;buildSystem(s);if(innerWidth<700)setMin(true)};L.append(d)})}
+/* ---------- creator, export, panel ---------- */
+const SL={star:[['mass','Mass (M☉)',.08,50,1,1],['radius','Radius (R☉)',.1,100,1,1],['teff','Temperature (K)',2300,40000,5772,1]],
+ planet:[['radius','Radius (R⊕)',.3,25,1,1],['mass','Mass (M⊕)',.05,4000,1,1],['a','Distance (AU)',.01,60,1,1]],
+ ast:[['diam','Diameter (km)',1,1000,100,1],['a','Distance (AU)',.3,60,2.7,1]]};
+function mkSliders(box,spec,onch){const g={};spec.forEach(([k,lab,mn,mx,df,lg])=>{const w=document.createElement('label'),sp=document.createElement('span'),r=document.createElement('input');
+  w.style.cssText='display:block;font-size:12px;margin-top:4px';r.type='range';r.min=0;r.max=1000;r.style.width='100%';
+  const toV=t=>lg?mn*Math.pow(mx/mn,t/1000):mn+(mx-mn)*t/1000,toT=v=>lg?1000*Math.log(v/mn)/Math.log(mx/mn):1000*(v-mn)/(mx-mn);
+  const upd=()=>{sp.textContent=lab+': '+f(toV(+r.value),3)};r.value=toT(df);r.oninput=()=>{upd();onch&&onch()};w.append(sp,r);box.append(w);upd();
+  g[k]={get:()=>toV(+r.value),set:v=>{r.value=toT(Math.min(mx,Math.max(mn,v)));upd()}}});return g}
+function toast(t){const e=$('toast');e.textContent=t;placeToast(e);e.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{e.style.opacity=0},4500)}
+function setMin(v){$('ui').classList.toggle('min',v);$('mn').textContent=v?'+':'–';showCard()}
+function fitView(){const w=innerWidth,h=innerHeight,off=(w>=700&&!$('ui').classList.contains('min'))?150:0,yo=($('card').style.display==='block'&&w<700)?Math.round(h*.2):0;if(off||yo)cam.setViewOffset(w,h,-off,yo,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+$('mn').onclick=()=>setMin(!$('ui').classList.contains('min'));
+$('nx').onclick=()=>{seek=true;playing=true;$('pp').textContent='⏸'};
+async function exportLog(kind){const dl=window.claude&&claude.use?await claude.use('downloads'):null;
+ if(!events.length){toast('No events logged yet');return}
+ const rows=events.slice().reverse(),q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ const data=kind==='csv'?'sim_years,sim_time,event\n'+rows.map(e=>[e.t.toFixed(0),q(fmtT(e.t)),q(e.text)].join(',')).join('\n'):rows.map(e=>fmtT(e.t)+'  '+e.text).join('\n');
+ const filename='universe-log-'+String($('seed').value).replace(/[^\w-]/g,'')+'.'+kind;
+ if(!dl){try{const url=URL.createObjectURL(new Blob([data],{type:kind==='csv'?'text/csv':'text/plain'})),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}catch(err){toast('Export failed')}return}
+ try{await dl.save({filename,data})}catch(err){toast(err&&err.code==='declined'?'Export cancelled':'Export failed')}}
+$('ex').onclick=()=>exportLog('csv');$('ex2').onclick=()=>exportLog('txt');
+const cl=[];
+$('crbox').innerHTML=`<div class="m">1 · Star</div><input type="text" id="sn" value="My Star" style="width:100%;box-sizing:border-box"><div id="ss"></div>
+<div class="row" style="margin-top:6px"><button id="sauto" class="s">Auto from mass</button></div><div class="m" id="sinfo"></div>
+<div class="m">2 · Planets (habitability and colour follow the star)</div><input type="text" id="pn" value="Planet" style="width:100%;box-sizing:border-box">
+<select id="pt" style="width:100%;margin-top:4px">${['auto','rocky','desert','ocean','lava','frozen','neptune','gas','hotgas'].map(t=>'<option>'+t+'</option>').join('')}</select><div id="ps"></div>
+<button id="padd" class="s" style="margin-top:6px">Add planet</button><div class="m">3 · Asteroids</div><div id="as"></div><button id="aadd" class="s" style="margin-top:6px">Add asteroid</button>
+<div class="m" id="clist">Nothing added yet.</div><div class="row"><button id="launch">Launch system</button><button id="cclr" class="s">Reset</button></div>`;
+const S=mkSliders($('ss'),SL.star,()=>starInfo()),PS=mkSliders($('ps'),SL.planet),AS=mkSliders($('as'),SL.ast);
+function starInfo(){const r=S.radius.get(),T=S.teff.get(),L=r*r*Math.pow(T/5772,4),c=bb(T);$('sinfo').innerHTML='<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#'+c.getHexString()+'"></span> luminosity '+f(L,3)+' L☉ · habitable zone '+f(Math.sqrt(L/1.1),2)+'–'+f(Math.sqrt(L/.53),2)+' AU'}
+starInfo();
+function clist(){$('clist').textContent=cl.length?cl.length+' added: '+cl.map(b=>b.name).join(', '):'Nothing added yet.'}
+$('sauto').onclick=()=>{const m=S.mass.get(),rad=m<1?Math.pow(m,.8):Math.pow(m,.57),L=m<.43?.23*Math.pow(m,2.3):m<2?Math.pow(m,4):1.4*Math.pow(m,3.5);S.radius.set(rad);S.teff.set(5772*Math.pow(L/(rad*rad),.25));starInfo()};
+$('padd').onclick=()=>{cl.push({k:'p',name:$('pn').value||'Planet',type:$('pt').value,radius:PS.radius.get(),mass:PS.mass.get(),a:PS.a.get()});clist()};
+$('aadd').onclick=()=>{cl.push({k:'a',name:'Asteroid '+(cl.filter(b=>b.k==='a').length+1),diam:AS.diam.get(),a:AS.a.get()});clist()};
+$('cclr').onclick=()=>{cl.length=0;clist()};
+$('launch').onclick=()=>{const m=S.mass.get(),rad=S.radius.get(),T=S.teff.get(),L=rad*rad*Math.pow(T/5772,4),nm=$('sn').value||'My Star',th=Math.random()*6.283;
+ const s={name:nm,ly:8,dir:[Math.cos(th),.2,Math.sin(th)],planets:[],ast:[],belt:null,custom:true};s.pos=s.dir.map(v=>v*8);
+ s.star={kind:'star',name:nm+' A',mass:m,radius:rad,teff:T,lum:L,ly:8,type:'star',life:lifetime(m),age0:0};
+ const Pd=a=>365.25*Math.sqrt(a*a*a/m),rs=()=>Math.floor(Math.random()*1e6);
+ cl.forEach(b=>{if(b.k==='p'){const teq=255*Math.pow(L,.25)/Math.sqrt(b.a);s.planets.push({kind:'planet',name:b.name,a:b.a,teq,teq0:teq,radius:b.radius,mass:b.mass,P:Pd(b.a),type:b.type==='auto'?classify(b.radius,teq,()=>1):b.type,ly:8,a0:Math.random()*6.283,seed:rs(),heat:0,scars:[],hits:0})}
+  else s.ast.push({kind:'asteroid',name:b.name,diam:b.diam,radius:b.diam/2,mass:2000*4/3*Math.PI*Math.pow(b.diam*500,3),a:b.a,P:Pd(b.a),type:'asteroid',ly:8,a0:Math.random()*6.283,seed:rs()})});
+ if(s.ast.length)s.belt={a:s.ast.reduce((t,a)=>t+a.a,0)/s.ast.length};
+ const i=universe.findIndex(x=>x.custom);if(i>=0)universe.splice(i,1);universe.push(s);sel=s;buildSystem(s);if(innerWidth<700)setMin(true)};
+/* ---------- loop ---------- */
+let last=performance.now();
+function loop(now){const dt=Math.min(.05,(now-last)/1e3);last=now;tick+=dt;pulseStars();
+ const cs_=curSpeed(),cap=r=>6.2832*Math.min(1.5,r)*dt;if(cs_&&universe.length){const dy=dt*cs_;sim+=dy;stepSim(dy)}
+ stepFx(dt);const capped=mode==='sys'&&cs_>0&&movers.some(o=>365.25/o.o.P*cs_>1.5);$('clock').textContent='Sim time: '+fmtT(sim)+' · '+(seek?'jumping to next event…':playing?fmtT(cs_)+' per second'+(autoMode?' (auto)':'')+(capped?' · fastest orbits capped':''):'paused');$('clk2').textContent=fmtT(sim);
+ if(selObj&&mode==='sys'&&tick-lastInfo>.5){lastInfo=tick;quietInfo=true;showObj(selObj);quietInfo=false}
+ const gone=[];movers.forEach(o=>{o.a+=cap(365.25/o.o.P*cs_);if(o.fall&&cs_>0){o.R=Math.max(0,o.R-o.fall.v*dt);o.a+=dt*(1.5+9*(1-o.R/o.fall.R0))}if(o.k)cometPos(o);else o.m.position.set(Math.cos(o.a)*o.R,0,Math.sin(o.a)*o.R);o.m.rotation.y+=cap(365.25*cs_/(.5+o.spin));{const u=o.m.userData;if(u.hl)u.hl.scale.setScalar(Math.max(u.hb,cam.position.distanceTo(o.m.position)*.035/Math.max(.5,o.m.scale.x)))}if(o.fall&&o.R<=1.8)gone.push(o)});
+ gone.forEach(o=>{killOrbit(o.m);world.remove(o.m);if(o.tail)world.remove(o.tail);dropLabel(o.m);pick=pick.filter(x=>x!==o.m);movers.splice(movers.indexOf(o),1);flash(new THREE.Vector3(),9,0xffaa55,1.5)});if(beltPts)beltPts.rotation.y+=cap(365.25/beltPts.userData.P*cs_);
+ if(mode==='map'){const gr=Math.min(.5,cs_/2.25e8);pick.forEach(m=>{const u=m.userData;if(u.h===undefined)return;u.ang+=6.2832*gr*dt/(1+u.h*.04);m.position.set(Math.cos(u.ang)*u.h,u.y,Math.sin(u.ang)*u.h)})}
+ 
+ if(fcs&&fcs.parent){if(fcsT>0){fcsT-=dt;tgt.lerp(fcs.position,1-Math.exp(-dt*9))}else tgt.copy(fcs.position)}else{fcs=null;tgt.lerp(ZERO,1-Math.exp(-dt*5))}
+ cs.dist+=(cs.goal-cs.dist)*(1-Math.exp(-dt*5));
+ cam.position.set(tgt.x+Math.sin(cs.yaw)*Math.cos(cs.pitch)*cs.dist,tgt.y+Math.sin(cs.pitch)*cs.dist,tgt.z+Math.cos(cs.yaw)*Math.cos(cs.pitch)*cs.dist);cam.lookAt(tgt);
+ {const sh=$('lb').checked,placed=[],items=[];labs.forEach(l=>{lv.copy(l.m.position);lv.y+=l.off;lv.project(cam);const ok=sh&&(!fcs||l.m===fcs)&&lv.z>-1&&lv.z<1;l.sx=(lv.x*.5+.5)*innerWidth;l.sy=(-lv.y*.5+.5)*innerHeight;l.d=l.lod?cam.position.distanceTo(l.m.position):0;if(ok)items.push(l);else l.e.style.display='none'});
+ items.sort((a,b)=>a.d-b.d).forEach(l=>{let show=true;if(l.lod){const w=l.e.textContent.length*6.4+8,r=[l.sx-w/2,l.sy-17,l.sx+w/2,l.sy];if(placed.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))show=false;else placed.push(r)}l.e.style.display=show?'block':'none';if(show)l.e.style.transform='translate('+l.sx+'px,'+l.sy+'px) translate(-50%,-110%)'})}
+ rd.render(scene,cam);requestAnimationFrame(loop)}
+$('gen').onclick();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
